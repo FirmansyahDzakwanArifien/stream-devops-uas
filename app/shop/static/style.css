@@ -1,0 +1,26 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; color: #222; background: #fff; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+header { border-bottom: 3px solid #1d4e89; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; min-height: 56px; }
+.brand { font-size: 20px; font-weight: 700; color: #1d4e89; text-decoration: none; }
+nav a { margin-right: 16px; color: #222; }
+h1 { font-size: 24px; }
+h2 { font-size: 17px; margin: 8px 0 0; }
+a { color: #1d4e89; }
+.filter a { margin-right: 12px; }
+.filter .aktif { font-weight: 700; text-decoration: none; color: #222; }
+.produk { list-style: none; padding: 0; display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.produk li { display: flex; flex-direction: column; border: 1px solid #ddd; padding: 12px; }
+.produk img { width: 100%; height: auto; background: #f2f2f2; }
+.produk p { margin: 4px 0; }
+.produk form { margin-top: auto; padding-top: 8px; }
+.harga { font-weight: 700; }
+.stok { color: #666; font-size: 14px; }
+input, select, button { font: inherit; padding: 6px 10px; border: 1px solid #999; border-radius: 3px; }
+button { background: #1d4e89; border-color: #1d4e89; color: #fff; cursor: pointer; }
+button:disabled { background: #999; border-color: #999; cursor: default; }
+label { display: inline-block; margin: 0 8px 8px 0; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #ddd; }
+footer { border-top: 1px solid #ddd; margin-top: 48px; padding: 16px 0; color: #666; font-size: 14px; }
