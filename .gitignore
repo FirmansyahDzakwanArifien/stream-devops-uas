@@ -1,0 +1,21 @@
+# dependensi dan hasil build
+node_modules/
+.venv/
+__pycache__/
+dist/
+build/
+coverage/
+*.log
+# rahasia
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vault_pass
+*kredensial*
+*.xlsx
+# editor
+.vscode/
+.idea/
+.DS_Store
