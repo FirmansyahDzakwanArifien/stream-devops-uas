@@ -1,6 +1,6 @@
-# NuTech Digital — Kelompok 6 (Stream)
+# Stream — Kelompok 6
 
-Proyek akhir DevOpsSec: pipeline DevSecOps terintegrasi untuk aplikasi e-commerce NuTech Digital.
+Proyek akhir DevOpsSec: pipeline DevSecOps terintegrasi untuk aplikasi e-commerce berbasis microservices.
 
 ## Arsitektur (rancangan awal)
 
