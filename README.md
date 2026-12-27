@@ -20,7 +20,24 @@ Semua tugas dikelola lewat Issues. Baca [alur kerja](docs/alur-kerja.md) sebelum
 
 ## Menjalankan lokal
 
-Diisi setelah aplikasi dipilih.
+Aplikasinya **Lapak Kampus**, toko merchandise kampus: service `app` (halaman toko, produk, stok), service `order` (pesanan), PostgreSQL, Nginx, dan Prometheus.
+
+```bash
+cp .env.example .env      # isi DB_PASSWORD
+docker compose up -d --build
+docker compose ps         # tunggu semua healthy
+```
+
+Toko: http://localhost:8088
+
+Menjalankan test (coverage minimal 70%):
+
+```bash
+cd app
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest --cov --cov-report=term-missing --cov-report=xml:../coverage.xml
+```
 
 ## Memicu pipeline
 
