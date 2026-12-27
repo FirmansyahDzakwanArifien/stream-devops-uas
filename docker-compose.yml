@@ -1,0 +1,101 @@
+name: lapak-${DEPLOY_ENV:-staging}
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-shop: &shop
+  <<: *common
+  image: ${APP_IMAGE:-lapak-kampus}:${APP_VERSION:-dev}
+  build: .
+  environment:
+    APP_VERSION: ${APP_VERSION:-dev}
+    DEPLOY_ENV: ${DEPLOY_ENV:-staging}
+    DB_HOST: db
+    DB_NAME: ${DB_NAME:-lapak}
+    DB_USER: ${DB_USER:-lapak}
+    DB_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+  depends_on:
+    db: { condition: service_healthy }
+  networks: [lapak]
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+
+services:
+  app:
+    <<: *shop
+    labels:
+      com.monitorlab.app: "true"
+      co.elastic.logs/enabled: "true"
+
+  order:
+    <<: *shop
+    command: ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "8", "shop.order:create_app()"]
+    labels:
+      com.monitorlab.app: "true"
+      co.elastic.logs/enabled: "true"
+
+  db:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-lapak}
+      POSTGRES_USER: ${DB_USER:-lapak}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+    volumes: ["db_data:/var/lib/postgresql/data"]
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nginx:
+    <<: *common
+    image: nginx:1.29-alpine
+    ports: ["${APP_PORT:-8088}:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
+    depends_on:
+      app: { condition: service_healthy }
+      order: { condition: service_healthy }
+    networks: [lapak]
+    labels:
+      com.monitorlab.app: "true"
+      co.elastic.logs/enabled: "true"
+      com.monitorlab.logtype: "nginx"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      app: { condition: service_healthy }
+      order: { condition: service_healthy }
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  lapak:
+
+volumes:
+  db_data:
+  prometheus_data:
