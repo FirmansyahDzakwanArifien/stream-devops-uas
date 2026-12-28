@@ -13,7 +13,7 @@
   {% for p in products %}
   <li>
     <div class="foto">
-      <img src="{{ url_for('static', filename='img/' + p.image) }}" alt="{{ p.name }}" width="240" height="240">
+      <img src="{{ url_for('static', filename='img/' + p.image) }}" alt="{{ p.name }}" width="640" height="480" loading="lazy">
       {% if not p.stock %}<span class="label habis">Habis</span>{% elif p.stock <= 15 %}<span class="label">Sisa {{ p.stock }}</span>{% endif %}
     </div>
     <div class="isi">

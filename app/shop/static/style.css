@@ -29,7 +29,7 @@ main { flex: 1; padding-top: 32px; padding-bottom: 48px; }
 .produk li { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--garis); border-radius: 8px; overflow: hidden; }
 .produk li:hover { border-color: #b9c0ca; }
 .foto { position: relative; background: #eceef0; }
-.foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; }
+.foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
 .label { position: absolute; top: 10px; left: 10px; padding: 2px 10px; border-radius: 4px; background: var(--kuning); font-size: 13px; font-weight: 600; }
 .label.habis { background: #555; color: #fff; }
 .isi { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 16px; }
@@ -55,7 +55,7 @@ button:disabled { background: #a9adb3; border-color: #a9adb3; cursor: default; }
 .baris { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--garis); border-radius: 8px; }
 .baris li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; padding: 14px 16px; }
 .baris li + li { border-top: 1px solid var(--garis); }
-.baris img { width: 72px; height: 72px; border-radius: 6px; background: #eceef0; }
+.baris img { width: 72px; height: 72px; border-radius: 6px; background: #eceef0; object-fit: cover; }
 .baris small { display: block; color: var(--redup); }
 .jumlah { display: flex; align-items: center; gap: 8px; }
 .jumlah button { width: 30px; height: 30px; padding: 0; background: #fff; color: var(--biru); border-color: #c6cad1; }

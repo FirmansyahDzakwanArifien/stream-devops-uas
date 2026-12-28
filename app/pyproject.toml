@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 packages = ["shop"]
 
 [tool.setuptools.package-data]
-shop = ["templates/*.html", "static/*.css", "static/*.js", "static/img/*.svg"]
+shop = ["templates/*.html", "static/*.css", "static/*.js", "static/img/*.svg", "static/img/*.jpg"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

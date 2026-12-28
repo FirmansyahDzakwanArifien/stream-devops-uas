@@ -18,12 +18,12 @@ CREATE TABLE IF NOT EXISTS products (
 """
 
 PRODUCTS = [
-    (1, "Kaos Angkatan", "Pakaian", 85000, 40, "S,M,L,XL", "kaos.svg", "Katun combed 30s, sablon satu warna di dada."),
-    (2, "Hoodie Himpunan", "Pakaian", 185000, 15, "M,L,XL", "hoodie.svg", "Fleece tebal dengan kantong depan."),
-    (3, "Totebag Kanvas", "Perlengkapan", 45000, 30, "", "totebag.svg", "Muat laptop 14 inci dan buku kuliah."),
-    (4, "Lanyard Kampus", "Aksesori", 20000, 100, "", "lanyard.svg", "Lebar 2 cm, kait besi, muat kartu mahasiswa."),
-    (5, "Tumbler 500 ml", "Perlengkapan", 75000, 25, "", "tumbler.svg", "Baja tahan karat, tutup ulir."),
-    (6, "Paket Stiker", "Aksesori", 15000, 80, "", "stiker.svg", "Isi enam stiker vinil tahan air."),
+    (1, "Kaos Angkatan", "Pakaian", 85000, 40, "S,M,L,XL", "kaos.jpg", "Katun combed 30s, warna hijau sage."),
+    (2, "Hoodie Himpunan", "Pakaian", 185000, 15, "M,L,XL", "hoodie.jpg", "Fleece tebal, warna cokelat muda."),
+    (3, "Totebag Kanvas", "Perlengkapan", 45000, 30, "", "totebag.jpg", "Muat laptop 14 inci dan buku kuliah."),
+    (4, "Lanyard Kampus", "Aksesori", 20000, 100, "", "lanyard.jpg", "Lebar 2 cm, sudah termasuk tempat kartu mahasiswa."),
+    (5, "Tumbler 500 ml", "Perlengkapan", 75000, 25, "", "tumbler.jpg", "Baja tahan karat, tutup ulir."),
+    (6, "Paket Stiker", "Aksesori", 15000, 80, "", "stiker.jpg", "Isi enam stiker vinil tahan air."),
 ]
 COLUMNS = ("id", "name", "category", "price", "stock", "sizes", "image", "description")
 
@@ -35,6 +35,9 @@ def init_db(engine):
             marks = ", ".join(":" + c for c in COLUMNS)
             db.execute(text(f"INSERT INTO products ({', '.join(COLUMNS)}) VALUES ({marks})"),
                        [dict(zip(COLUMNS, row)) for row in PRODUCTS])
+        # Foto dan deskripsi mengikuti kode, juga pada database yang sudah terisi; stok tidak disentuh
+        db.execute(text("UPDATE products SET image = :image, description = :description WHERE id = :id"),
+                   [dict(zip(COLUMNS, row)) for row in PRODUCTS])
 
 
 def as_product(row):
