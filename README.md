@@ -39,6 +39,29 @@ pip install -r requirements-dev.txt
 pytest --cov --cov-report=term-missing --cov-report=xml:../coverage.xml
 ```
 
+## Ansible
+
+Dijalankan dari folder `ansible/`. Kata sandi Vault tidak disimpan di repo; minta ke reviewer utama.
+
+```bash
+# siapkan server (Docker, Python, Java untuk Jenkins agent)
+ansible-playbook provision.yml -i inventory/staging --ask-become-pass --ask-vault-pass
+
+# deploy versi tertentu
+ansible-playbook deploy.yml -i inventory/staging --ask-vault-pass -e app_version=1.0.0
+ansible-playbook deploy.yml -i inventory/production --ask-vault-pass -e app_version=1.0.0
+```
+
+| Variabel | staging | production |
+| --- | --- | --- |
+| `app_port` | 8088 | 8089 |
+| `db_name` | lapak_staging | lapak_production |
+
+- Kedua playbook aman dijalankan berulang.
+- Rollback: jalankan `deploy.yml` lagi dengan `app_version` lama. Versi sebelumnya dicatat di `~/lapak/<env>/versi-sebelumnya`.
+- Inventory bawaan menunjuk ke server tempat perintah dijalankan. Untuk server lain, ubah `hosts.yml`.
+- Ubah sandi database: `ansible-vault edit inventory/staging/group_vars/all/vault.yml`. Database yang sudah terisi tetap memakai sandi lama.
+
 ## Memicu pipeline
 
 Diisi setelah Jenkinsfile tersedia.

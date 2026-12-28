@@ -1,0 +1,66 @@
+---
+# Menyiapkan server target: Docker, Python, dan kebutuhan Jenkins agent.
+#   ansible-playbook provision.yml -i inventory/staging --ask-become-pass --ask-vault-pass
+- name: Siapkan server
+  hosts: all
+  become: true
+  vars:
+    agent_user: jenkins
+    agent_dir: /home/jenkins/agent
+    # Isi alamat Jenkins untuk sekalian mengunduh agent.jar
+    jenkins_url: ""
+
+  tasks:
+    - name: Pasang paket dasar, Python, dan Java untuk Jenkins agent
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, git, python3, python3-venv, openjdk-17-jre-headless]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Cek apakah Docker sudah terpasang
+      ansible.builtin.command: docker --version
+      register: docker_ada
+      changed_when: false
+      failed_when: false
+
+    - name: Pasang Docker dan Compose
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, docker-buildx]
+        state: present
+      when: docker_ada.rc != 0
+
+    - name: Jalankan Docker saat boot
+      ansible.builtin.systemd_service:
+        name: docker
+        enabled: true
+        state: started
+      when: ansible_facts['service_mgr'] == 'systemd'
+
+    - name: Pastikan grup docker ada
+      ansible.builtin.group:
+        name: docker
+        state: present
+
+    - name: Buat user Jenkins agent
+      ansible.builtin.user:
+        name: "{{ agent_user }}"
+        groups: docker
+        append: true
+        shell: /bin/bash
+
+    - name: Buat folder kerja agent
+      ansible.builtin.file:
+        path: "{{ agent_dir }}"
+        state: directory
+        owner: "{{ agent_user }}"
+        group: "{{ agent_user }}"
+        mode: "0750"
+
+    - name: Unduh agent.jar dari Jenkins
+      ansible.builtin.get_url:
+        url: "{{ jenkins_url }}/jnlpJars/agent.jar"
+        dest: "{{ agent_dir }}/agent.jar"
+        owner: "{{ agent_user }}"
+        mode: "0640"
+      when: jenkins_url | length > 0

@@ -1,0 +1,2 @@
+# Folder stack di server ini
+app_dir: "{{ ansible_facts['env']['HOME'] }}/lapak/staging"

@@ -21,3 +21,7 @@ coverage/
 .DS_Store
 .coverage
 coverage.xml
+
+# Ansible
+.vault_pass
+*.vault_pass

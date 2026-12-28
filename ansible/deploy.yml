@@ -1,0 +1,100 @@
+---
+# Menjalankan Lapak Kampus versi tertentu di staging atau production.
+#   ansible-playbook deploy.yml -i inventory/staging --vault-password-file ~/.lapak-vault-pass -e app_version=abc123
+- name: Deploy Lapak Kampus
+  hosts: all
+  vars:
+    repo_dir: "{{ playbook_dir }}/.."
+    image_ref: "{{ (image_registry ~ '/') if image_registry else '' }}{{ app_image }}"
+    image_tag: "{{ image_ref }}:{{ app_version }}"
+
+  tasks:
+    - name: Buat folder stack
+      ansible.builtin.file:
+        path: "{{ app_dir }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: ["", nginx, prometheus, src]
+
+    - name: Salin berkas Compose
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/docker-compose.yml"
+        dest: "{{ app_dir }}/docker-compose.yml"
+        mode: "0644"
+
+    - name: Salin konfigurasi Nginx dan Prometheus
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/{{ item }}/"
+        dest: "{{ app_dir }}/{{ item }}/"
+        mode: "0644"
+      loop: [nginx, prometheus]
+      register: konfigurasi
+
+    - name: Tulis berkas .env
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+      no_log: true
+
+    - name: Ambil image dari registry
+      ansible.builtin.command: docker pull {{ image_tag }}
+      register: tarik
+      changed_when: "'Downloaded newer image' in tarik.stdout"
+      when: image_registry | length > 0
+
+    - name: Cek image lokal
+      ansible.builtin.command: docker image inspect {{ image_tag }}
+      register: image_ada
+      changed_when: false
+      failed_when: false
+      when: image_registry | length == 0
+
+    - name: Bangun image di server bila belum ada
+      when: image_registry | length == 0 and image_ada.rc != 0
+      block:
+        - name: Salin source aplikasi
+          ansible.builtin.copy:
+            src: "{{ repo_dir }}/{{ item }}"
+            dest: "{{ app_dir }}/src/"
+            mode: preserve
+          loop: [Dockerfile, .dockerignore, app]
+
+        - name: Build image
+          ansible.builtin.command: docker build -t {{ image_tag }} {{ app_dir }}/src
+          changed_when: true
+
+    - name: Lihat image yang sedang berjalan
+      ansible.builtin.command: >-
+        docker ps --filter label=com.docker.compose.project=lapak-{{ deploy_env }}
+        --filter label=com.docker.compose.service=app --format {% raw %}'{{.Image}}'{% endraw %}
+      register: berjalan
+      changed_when: false
+
+    - name: Hentikan container versi lama dengan graceful
+      ansible.builtin.command:
+        cmd: docker compose stop -t {{ stop_timeout }} app order
+        chdir: "{{ app_dir }}"
+      when: berjalan.stdout | length > 0 and berjalan.stdout != image_tag
+      changed_when: true
+
+    - name: Jalankan stack dan tunggu sampai healthy
+      ansible.builtin.command:
+        cmd: docker compose up -d --no-build --wait --wait-timeout 180
+        chdir: "{{ app_dir }}"
+      register: naik
+      changed_when: naik.stderr is search('(Created|Recreated|Started)')
+
+    - name: Muat ulang Nginx dan Prometheus bila konfigurasinya berubah
+      ansible.builtin.command:
+        cmd: docker compose restart nginx prometheus
+        chdir: "{{ app_dir }}"
+      when: konfigurasi is changed
+      changed_when: true
+
+    - name: Catat versi sebelumnya untuk rollback
+      ansible.builtin.copy:
+        content: "{{ berjalan.stdout.split(':') | last }}\n"
+        dest: "{{ app_dir }}/versi-sebelumnya"
+        mode: "0644"
+      when: berjalan.stdout | length > 0 and berjalan.stdout != image_tag
