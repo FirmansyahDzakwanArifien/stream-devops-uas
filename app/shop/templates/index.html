@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Merchandise kampus</h1>
+<p class="filter">
+  <a href="/" {% if not current %}class="aktif"{% endif %}>Semua</a>
+  {% for c in categories %}<a href="/?kategori={{ c }}" {% if current == c %}class="aktif"{% endif %}>{{ c }}</a>{% endfor %}
+</p>
+<ul class="produk">
+  {% for p in products %}
+  <li>
+    <img src="{{ url_for('static', filename='img/' + p.image) }}" alt="{{ p.name }}" width="240" height="240">
+    <h2>{{ p.name }}</h2>
+    <p class="harga">{{ p.price | rupiah }}</p>
+    <p>{{ p.description }}</p>
+    <p class="stok">{% if p.stock %}Stok {{ p.stock }}{% else %}Stok habis{% endif %}</p>
+    <form class="tambah" data-id="{{ p.id }}">
+      {% if p.sizes %}
+      <label>Ukuran <select name="size">{% for s in p.sizes %}<option>{{ s }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <button {% if not p.stock %}disabled{% endif %}>Masukkan keranjang</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+<p id="pesan" role="status"></p>
+{% endblock %}

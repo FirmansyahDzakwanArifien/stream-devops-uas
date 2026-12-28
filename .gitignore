@@ -19,3 +19,5 @@ coverage/
 .vscode/
 .idea/
 .DS_Store
+.coverage
+coverage.xml

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Keranjang · Lapak Kampus{% endblock %}
+{% block content %}
+<h1>Keranjang</h1>
+<p id="kosong" hidden>Keranjang masih kosong. <a href="/">Lihat produk</a>.</p>
+<div id="isi" hidden>
+  <table>
+    <thead><tr><th>Barang</th><th>Jumlah</th><th>Subtotal</th><th></th></tr></thead>
+    <tbody id="baris"></tbody>
+    <tfoot><tr><th colspan="2">Total</th><th id="total"></th><th></th></tr></tfoot>
+  </table>
+  <form id="pesan-form">
+    <label>Nama pemesan <input name="buyer" required minlength="2" maxlength="60" autocomplete="name"></label>
+    <button>Buat pesanan</button>
+  </form>
+</div>
+<p id="pesan" role="status"></p>
+{% endblock %}

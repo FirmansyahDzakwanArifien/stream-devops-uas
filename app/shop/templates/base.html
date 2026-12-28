@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Lapak Kampus{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/">Lapak Kampus</a>
+      <nav>
+        <a href="/">Produk</a>
+        <a href="/keranjang">Keranjang (<span id="cart-count">0</span>)</a>
+        <a href="/pesanan">Cek pesanan</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">{% block content %}{% endblock %}</main>
+  <footer><div class="wrap">Pesanan diambil dan dibayar di koperasi mahasiswa, Senin sampai Jumat.</div></footer>
+  <script src="{{ url_for('static', filename='shop.js') }}"></script>
+</body>
+</html>

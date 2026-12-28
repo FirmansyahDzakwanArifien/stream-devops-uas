@@ -1,0 +1,11 @@
+# Dasar saja; scrape node-exporter, cAdvisor, Nginx, dan alert rule ditambahkan di komponen monitoring.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: lapak
+    static_configs:
+      - targets: ["app:8000", "order:8000"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
