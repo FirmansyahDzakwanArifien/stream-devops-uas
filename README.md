@@ -20,7 +20,7 @@ Semua tugas dikelola lewat Issues. Baca [alur kerja](docs/alur-kerja.md) sebelum
 
 ## Menjalankan lokal
 
-Aplikasinya **Lapak Kampus**, toko merchandise kampus: service `app` (halaman toko, produk, stok), service `order` (pesanan), PostgreSQL, Nginx, dan Prometheus.
+Aplikasinya **Lapak Kampus**, toko merchandise kampus: service `app` (halaman toko, produk, stok), service `order` (pesanan dan pembayaran simulasi, tanpa uang sungguhan), PostgreSQL, Nginx, dan Prometheus.
 
 ```bash
 cp .env.example .env      # isi DB_PASSWORD

@@ -94,3 +94,13 @@ footer { background: #fff; border-top: 1px solid var(--garis); padding: 24px 0; 
   .jumlah { grid-column: 2; }
   .subtotal { grid-column: 3; grid-row: 1 / span 2; min-width: 0; }
 }
+
+.bayar { border: 0; margin: 0 0 12px; padding: 0; }
+.bayar legend { font-size: 14px; margin-bottom: 4px; padding: 0; }
+#pesan-form .bayar label { display: block; }
+.status { display: inline-block; padding: 2px 10px; border-radius: 4px; background: var(--kuning); font-size: 14px; font-weight: 600; }
+.status.lunas { background: #d5ead9; color: #1e5c30; }
+.status.dibatalkan { background: #e6e6e6; color: #555; }
+.aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+.aksi .batal { background: #fff; color: var(--biru); }
+.aksi .batal:hover { background: var(--latar); }

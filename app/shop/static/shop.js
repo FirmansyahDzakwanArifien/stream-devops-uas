@@ -96,7 +96,7 @@ if ($('pesan-form')) {
     try {
       const res = await fetch('/api/orders', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer: event.target.elements.buyer.value, items: load() }),
+        body: JSON.stringify({ buyer: event.target.elements.buyer.value, items: load(), method: event.target.elements.method.value }),
       });
       const body = await res.json();
       if (!res.ok) return say(body.error);
@@ -104,6 +104,8 @@ if ($('pesan-form')) {
       $('isi').hidden = true;
       $('kode').textContent = body.code;
       $('ringkas').textContent = `Atas nama ${body.buyer}, total ${rupiah(body.total)}.`;
+      $('lanjut').href = `/pesanan?kode=${body.code}`;
+      $('lanjut').textContent = body.method === 'online' ? 'Lanjut ke pembayaran' : 'Lihat pesanan';
       $('berhasil').hidden = false;
     } catch {
       say('Tidak bisa menghubungi toko. Coba lagi.');
@@ -113,28 +115,72 @@ if ($('pesan-form')) {
   });
 }
 
-if ($('cek-form')) {
-  $('cek-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    say('');
-    $('hasil').replaceChildren();
-    const res = await fetch('/api/orders/' + encodeURIComponent(event.target.elements.code.value));
-    if (!res.ok) return say('Kode pesanan tidak ditemukan.');
-    const order = await res.json();
-    const list = el('ul');
-    order.items.forEach(i => {
-      const row = el('li');
-      row.append(el('span', `${i.qty} × ${i.name}${i.size ? ` (${i.size})` : ''}`), el('span', rupiah(i.price * i.qty)));
-      list.append(row);
-    });
-    const total = el('p');
-    total.className = 'total';
-    total.append(el('span', 'Total'), el('strong', rupiah(order.total)));
-    const card = el('div');
-    card.className = 'kotak';
-    card.append(el('h2', `Pesanan ${order.code}`), el('p', `Atas nama ${order.buyer}`), list, total);
-    $('hasil').replaceChildren(card);
+const STATUS = { menunggu: 'Menunggu pembayaran', lunas: 'Lunas, siap diambil', dibatalkan: 'Dibatalkan' };
+
+async function send(code, action) {
+  try {
+    const res = await fetch(`/api/orders/${code}/${action}`, { method: 'POST' });
+    const body = await res.json();
+    if (!res.ok) return say(body.error);
+    showOrder(body);
+    say(action === 'pay' ? 'Pembayaran simulasi diterima.' : 'Pesanan dibatalkan.');
+  } catch {
+    say('Tidak bisa menghubungi toko. Coba lagi.');
+  }
+}
+
+function showOrder(order) {
+  const list = el('ul');
+  order.items.forEach(i => {
+    const row = el('li');
+    row.append(el('span', `${i.qty} × ${i.name}${i.size ? ` (${i.size})` : ''}`), el('span', rupiah(i.price * i.qty)));
+    list.append(row);
   });
+  const total = el('p');
+  total.className = 'total';
+  total.append(el('span', 'Total'), el('strong', rupiah(order.total)));
+  const badge = el('p', STATUS[order.status] || order.status);
+  badge.className = `status ${order.status}`;
+  const card = el('div');
+  card.className = 'kotak';
+  card.append(el('h2', `Pesanan ${order.code}`), badge,
+    el('p', `Atas nama ${order.buyer} · ${order.method === 'online' ? 'Bayar online' : 'Bayar di koperasi'}`), list, total);
+  if (order.status === 'menunggu') {
+    const actions = el('div');
+    actions.className = 'aksi';
+    if (order.method === 'online') {
+      actions.append(button('Bayar sekarang (simulasi)', `Bayar pesanan ${order.code}`, () => send(order.code, 'pay')));
+    }
+    const cancel = button('Batalkan pesanan', `Batalkan pesanan ${order.code}`, () => send(order.code, 'cancel'));
+    cancel.className = 'batal';
+    actions.append(cancel);
+    card.append(actions);
+  }
+  $('hasil').replaceChildren(card);
+}
+
+async function findOrder(code) {
+  $('hasil').replaceChildren();
+  try {
+    const res = await fetch('/api/orders/' + encodeURIComponent(code));
+    if (!res.ok) return say('Kode pesanan tidak ditemukan.');
+    showOrder(await res.json());
+  } catch {
+    say('Tidak bisa menghubungi toko. Coba lagi.');
+  }
+}
+
+if ($('cek-form')) {
+  const input = $('cek-form').elements.code;
+  $('cek-form').addEventListener('submit', event => {
+    event.preventDefault();
+    findOrder(input.value);
+  });
+  const code = new URLSearchParams(location.search).get('kode');
+  if (code) {
+    input.value = code;
+    findOrder(code);
+  }
 }
 
 count();

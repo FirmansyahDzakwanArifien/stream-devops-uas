@@ -14,9 +14,14 @@
     <form id="pesan-form">
       <label for="buyer">Nama pemesan</label>
       <input id="buyer" name="buyer" required minlength="2" maxlength="60" autocomplete="name">
+      <fieldset class="bayar">
+        <legend>Cara bayar</legend>
+        <label><input type="radio" name="method" value="koperasi" checked> Di koperasi saat ambil</label>
+        <label><input type="radio" name="method" value="online"> Online (simulasi)</label>
+      </fieldset>
       <button>Buat pesanan</button>
     </form>
-    <p class="catatan">Belum ada pembayaran online. Bayar saat mengambil barang.</p>
+    <p class="catatan">Pembayaran online hanya simulasi untuk proyek kuliah. Tidak ada uang yang ditarik.</p>
   </aside>
 </div>
 <div id="berhasil" class="kotak struk" hidden>
@@ -24,6 +29,7 @@
   <p>Simpan kode ini untuk mengambil barang.</p>
   <p id="kode" class="kode"></p>
   <p id="ringkas"></p>
-  <a class="tombol" href="/">Kembali ke produk</a>
+  <p><a id="lanjut" class="tombol" href="/pesanan">Lihat pesanan</a></p>
+  <a href="/">Kembali ke produk</a>
 </div>
 {% endblock %}
