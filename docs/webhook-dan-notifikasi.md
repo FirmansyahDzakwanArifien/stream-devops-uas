@@ -14,7 +14,7 @@ Agar setiap `push` ke branch `develop` otomatis memicu build di Jenkins:
 
 2\. Isi konfigurasi berikut:
 
-&#x20;  - \*\*Payload URL:\*\* `https://jenkins-mercu.cyphera.my.id/github-webhook/`
+&#x20;  - \*\*Payload URL:\*\* `\[https://jenkins-mercu.cyphera.my.id/github-webhook/](https://jenkins-mercu.cyphera.my.id/github-webhook/)`
 
 &#x20;  - \*\*Content type:\*\* `application/json`
 
@@ -26,7 +26,7 @@ Agar setiap `push` ke branch `develop` otomatis memicu build di Jenkins:
 
 
 
-> \*\*Catatan Kendala Akses:\*\* Akun kolaborator tidak memiliki akses ke \*Settings → Webhooks\* di GitHub maupun menu \*Configure / Manage Jenkins\* di Jenkins, sehingga pemasangan webhook dan trigger memerlukan bantuan admin (Dzakwan / admin platform).
+> \*\*Status Konfigurasi:\*\* GitHub Webhook dan trigger pada Jenkins sudah terpasang oleh admin (Dzakwan).
 
 
 
@@ -58,6 +58,10 @@ Notifikasi build diarahkan ke channel `#notifikasi-ci` pada server Discord \*\*D
 
 
 
+> \*\*Status Credentials:\*\* Credential `discord-webhook-url` sudah terpasang di Jenkins.
+
+
+
 \### Integrasi ke `Jenkinsfile`
 
 Tambahkan blok `post` berikut di dalam `pipeline { ... }` pada `Jenkinsfile`:
@@ -74,9 +78,7 @@ post {
 
 &#x20;           sh '''
 
-&#x20;               curl -H "Content-Type: application/json" \\
-
-&#x20;               -X POST \\
+&#x20;               curl -H "Content-Type: application/json" -X POST \\
 
 &#x20;               -d '{"content": "✅ \*\*\[Jenkins - Lapak Kampus]\*\* Build #'"${BUILD\_NUMBER}"' BERHASIL! (Branch: '"${BRANCH\_NAME}"')"}' \\
 
@@ -94,9 +96,7 @@ post {
 
 &#x20;           sh '''
 
-&#x20;               curl -H "Content-Type: application/json" \\
-
-&#x20;               -X POST \\
+&#x20;               curl -H "Content-Type: application/json" -X POST \\
 
 &#x20;               -d '{"content": "❌ \*\*\[Jenkins - Lapak Kampus]\*\* Build #'"${BUILD\_NUMBER}"' GAGAL! Cek Console Output: '"${BUILD\_URL}"'"}' \\
 
