@@ -18,7 +18,7 @@
 4. Buka Pull Request ke `develop`, tulis `Closes #12`.
 5. Tunggu review dan persetujuan reviewer utama, lalu merge.
 
-Direct push ke `main` dan `develop` ditolak.
+Direct push anggota ke `main` dan `develop` ditolak; semua perubahan lewat Pull Request.
 
 ## Rilis
 
