@@ -1,11 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Cek pesanan · Lapak Kampus{% endblock %}
 {% block content %}
-<h1>Cek pesanan</h1>
-<form id="cek-form">
-  <label>Kode pesanan <input name="code" required maxlength="8" pattern="[0-9A-Fa-f]{8}"></label>
-  <button>Cek</button>
+<div class="judul">
+  <h1>Cek pesanan</h1>
+  <p>Masukkan 8 karakter kode yang kamu terima saat memesan.</p>
+</div>
+<form id="cek-form" class="cari">
+  <label for="code">Kode pesanan</label>
+  <div>
+    <input id="code" name="code" required maxlength="8" pattern="[0-9A-Fa-f]{8}" placeholder="Contoh: 3F9A12BC" autocomplete="off" spellcheck="false">
+    <button>Cek</button>
+  </div>
 </form>
-<p id="pesan" role="status"></p>
 <div id="hasil"></div>
 {% endblock %}

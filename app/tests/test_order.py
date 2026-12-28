@@ -3,7 +3,7 @@ import urllib.error
 from email.message import Message
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
 from shop import order
 
@@ -86,3 +86,53 @@ def test_panggilan_ke_service_app_tak_terhubung(monkeypatch):
 
     monkeypatch.setattr(order.urllib.request, "urlopen", gagal)
     assert order.catalog_call("/x", {}) == (503, {})
+
+
+def buat(orders, method="koperasi"):
+    res = orders.post("/api/orders", json={"buyer": "Budi", "method": method, "items": [{"id": 4, "qty": 2}]})
+    return res.get_json()["code"]
+
+
+def test_bayar_online_hanya_sekali(orders):
+    code = buat(orders, "online")
+    assert orders.post(f"/api/orders/{code}/pay").get_json()["status"] == "lunas"
+    assert orders.post(f"/api/orders/{code}/pay").status_code == 409
+    assert orders.post(f"/api/orders/{code}/cancel").status_code == 409
+
+
+def test_bayar_di_koperasi_tidak_bisa_online(orders):
+    assert orders.post(f"/api/orders/{buat(orders)}/pay").status_code == 409
+
+
+def test_batal_mengembalikan_stok(orders, client):
+    code = buat(orders)
+    assert orders.post(f"/api/orders/{code}/cancel").get_json()["status"] == "dibatalkan"
+    assert client.get("/api/products/4").get_json()["stock"] == 100
+    assert orders.post(f"/api/orders/{code}/cancel").status_code == 409
+    assert client.get("/api/products/4").get_json()["stock"] == 100
+
+
+def test_cara_bayar_tidak_dikenal(orders):
+    res = orders.post("/api/orders", json={"buyer": "Budi", "method": "emas", "items": [{"id": 4, "qty": 1}]})
+    assert res.status_code == 400
+
+
+def test_batal_saat_service_app_mati(tmp_path):
+    def call(path, payload):
+        if path == "/internal/release":
+            return 503, {}
+        return 200, {"items": [{"name": "Lanyard", "price": 20000, "sizes": []}]}
+
+    client = order.create_app(f"sqlite:///{tmp_path}/o.db", catalog=call).test_client()
+    assert client.post(f"/api/orders/{buat(client)}/cancel").status_code == 200
+
+
+def test_tabel_lama_ditambah_kolom(tmp_path):
+    url = f"sqlite:///{tmp_path}/lama.db"
+    engine = create_engine(url)
+    with engine.begin() as db:
+        db.execute(text("CREATE TABLE orders (code VARCHAR(8) PRIMARY KEY, buyer VARCHAR(60), "
+                        "items TEXT, total INTEGER, created VARCHAR(32))"))
+        db.execute(text("INSERT INTO orders VALUES ('AAAA1111', 'Budi', '[]', 0, 'x')"))
+    client = order.create_app(url, catalog=lambda path, payload: (200, {})).test_client()
+    assert client.get("/api/orders/AAAA1111").get_json()["status"] == "menunggu"

@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from shop import catalog, common
@@ -76,3 +76,12 @@ def test_menunggu_database_menyerah(tmp_path):
 def test_isi_awal_tidak_digandakan(shop_app):
     catalog.init_db(shop_app.engine)
     assert len(shop_app.test_client().get("/api/products").get_json()) == 6
+
+
+def test_foto_diperbarui_tanpa_mengubah_stok(tmp_path):
+    url = f"sqlite:///{tmp_path}/lama.db"
+    lama = catalog.create_app(url)
+    with lama.engine.begin() as db:
+        db.execute(text("UPDATE products SET image = 'kaos.svg', stock = 7 WHERE id = 1"))
+    kaos = catalog.create_app(url).test_client().get("/api/products/1").get_json()
+    assert kaos["image"] == "kaos.jpg" and kaos["stock"] == 7

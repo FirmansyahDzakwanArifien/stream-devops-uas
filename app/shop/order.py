@@ -1,4 +1,7 @@
-"""Service order: membuat dan mengecek pesanan. Stok diminta ke service app."""
+"""Service order: pesanan dan pembayaran. Stok diminta ke service app.
+
+Pembayaran online hanya SIMULASI: tidak ada uang atau penyedia pembayaran sungguhan.
+"""
 import json
 import os
 import secrets
@@ -7,7 +10,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from flask import abort, jsonify, request
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .common import create_base, wait_for_database
@@ -18,10 +21,24 @@ CREATE TABLE IF NOT EXISTS orders (
     buyer VARCHAR(60) NOT NULL,
     items TEXT NOT NULL,
     total INTEGER NOT NULL,
-    created VARCHAR(32) NOT NULL
+    created VARCHAR(32) NOT NULL,
+    method VARCHAR(12) NOT NULL DEFAULT 'koperasi',
+    status VARCHAR(12) NOT NULL DEFAULT 'menunggu'
 )
 """
+# Kolom yang ditambahkan setelah versi pertama: (nama, nilai bawaan)
+NEW_COLUMNS = (("method", "koperasi"), ("status", "menunggu"))
+METHODS = ("koperasi", "online")
 MAX_LINES, MAX_QTY = 10, 10
+
+
+def init_db(engine):
+    with engine.begin() as db:
+        db.execute(text(SCHEMA))
+        have = {c["name"] for c in inspect(db).get_columns("orders")}
+        for name, default in NEW_COLUMNS:
+            if name not in have:
+                db.execute(text(f"ALTER TABLE orders ADD COLUMN {name} VARCHAR(12) NOT NULL DEFAULT '{default}'"))
 
 
 def catalog_call(path, payload):
@@ -45,6 +62,8 @@ def check_order(data):
         return "Nama pemesan 2 sampai 60 huruf."
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_LINES:
         return "Keranjang kosong atau terlalu banyak."
+    if data.get("method", "koperasi") not in METHODS:
+        return "Pilih cara bayar."
     for item in items:
         if not (isinstance(item, dict) and type(item.get("id")) is int and type(item.get("qty")) is int
                 and 1 <= item["qty"] <= MAX_QTY and isinstance(item.get("size", ""), str)):
@@ -55,8 +74,21 @@ def check_order(data):
 def create_app(url=None, catalog=catalog_call):
     app = create_base("order", url)
     wait_for_database(app.engine)
-    with app.engine.begin() as db:
-        db.execute(text(SCHEMA))
+    init_db(app.engine)
+
+    def load(code):
+        with app.engine.connect() as db:
+            row = db.execute(text("SELECT * FROM orders WHERE code = :code"), {"code": code.upper()}).first()
+        if not row:
+            abort(404)
+        return {**row._mapping, "items": json.loads(row.items)}
+
+    def move(code, status):
+        """Ubah status hanya bila masih menunggu, supaya tidak bisa dibayar atau dibatalkan dua kali."""
+        with app.engine.begin() as db:
+            done = db.execute(text("UPDATE orders SET status = :status WHERE code = :code AND status = 'menunggu'"),
+                              {"status": status, "code": code.upper()})
+        return done.rowcount == 1
 
     @app.post("/api/orders")
     def create_order():
@@ -78,15 +110,16 @@ def create_app(url=None, catalog=catalog_call):
             if product["sizes"] and size not in product["sizes"]:
                 catalog("/internal/release", {"items": wanted})
                 return jsonify(error=f"Pilih ukuran untuk {product['name']}."), 400
-            lines.append({"name": product["name"], "size": size if product["sizes"] else "",
+            lines.append({"id": item["id"], "name": product["name"], "size": size if product["sizes"] else "",
                           "qty": item["qty"], "price": product["price"]})
         order = {"code": secrets.token_hex(4).upper(), "buyer": data["buyer"].strip(), "items": lines,
                  "total": sum(i["qty"] * i["price"] for i in lines),
-                 "created": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+                 "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                 "method": data.get("method", "koperasi"), "status": "menunggu"}
         try:
             with app.engine.begin() as db:
-                db.execute(text("INSERT INTO orders (code, buyer, items, total, created) "
-                                "VALUES (:code, :buyer, :items, :total, :created)"),
+                db.execute(text("INSERT INTO orders (code, buyer, items, total, created, method, status) "
+                                "VALUES (:code, :buyer, :items, :total, :created, :method, :status)"),
                            {**order, "items": json.dumps(lines)})
         except SQLAlchemyError:
             app.log.error("pesanan gagal disimpan, stok dikembalikan")
@@ -97,10 +130,30 @@ def create_app(url=None, catalog=catalog_call):
 
     @app.get("/api/orders/<code>")
     def find_order(code):
-        with app.engine.connect() as db:
-            row = db.execute(text("SELECT * FROM orders WHERE code = :code"), {"code": code.upper()}).first()
-        if not row:
-            abort(404)
-        return jsonify({**row._mapping, "items": json.loads(row.items)})
+        return jsonify(load(code))
+
+    @app.post("/api/orders/<code>/pay")
+    def pay(code):
+        """Simulasi gerbang pembayaran: menandai pesanan online sebagai lunas."""
+        order = load(code)
+        if order["method"] != "online":
+            return jsonify(error="Pesanan ini dibayar di koperasi."), 409
+        if not move(code, "lunas"):
+            return jsonify(error="Pesanan sudah dibayar atau dibatalkan."), 409
+        app.log.info("pembayaran simulasi diterima untuk pesanan %s", order["code"])
+        return jsonify(load(code))
+
+    @app.post("/api/orders/<code>/cancel")
+    def cancel(code):
+        order = load(code)
+        if not move(code, "dibatalkan"):
+            return jsonify(error="Pesanan sudah dibayar atau dibatalkan."), 409
+        # Pesanan lama belum menyimpan id barang, jadi stoknya tidak bisa dikembalikan otomatis
+        items = [{"id": i["id"], "qty": i["qty"]} for i in order["items"] if "id" in i]
+        if items:
+            status, _ = catalog("/internal/release", {"items": items})
+            if status != 200:
+                app.log.error("stok pesanan %s gagal dikembalikan", order["code"])
+        return jsonify(load(code))
 
     return app
