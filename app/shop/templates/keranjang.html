@@ -1,18 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Keranjang · Lapak Kampus{% endblock %}
 {% block content %}
-<h1>Keranjang</h1>
-<p id="kosong" hidden>Keranjang masih kosong. <a href="/">Lihat produk</a>.</p>
-<div id="isi" hidden>
-  <table>
-    <thead><tr><th>Barang</th><th>Jumlah</th><th>Subtotal</th><th></th></tr></thead>
-    <tbody id="baris"></tbody>
-    <tfoot><tr><th colspan="2">Total</th><th id="total"></th><th></th></tr></tfoot>
-  </table>
-  <form id="pesan-form">
-    <label>Nama pemesan <input name="buyer" required minlength="2" maxlength="60" autocomplete="name"></label>
-    <button>Buat pesanan</button>
-  </form>
+<div class="judul"><h1>Keranjang</h1></div>
+<div id="kosong" class="kosong" hidden>
+  <p>Keranjang masih kosong.</p>
+  <a class="tombol" href="/">Lihat produk</a>
 </div>
-<p id="pesan" role="status"></p>
+<div id="isi" class="dua" hidden>
+  <ul id="baris" class="baris"></ul>
+  <aside class="kotak">
+    <h2>Ringkasan</h2>
+    <p class="total"><span>Total</span><strong id="total"></strong></p>
+    <form id="pesan-form">
+      <label for="buyer">Nama pemesan</label>
+      <input id="buyer" name="buyer" required minlength="2" maxlength="60" autocomplete="name">
+      <button>Buat pesanan</button>
+    </form>
+    <p class="catatan">Belum ada pembayaran online. Bayar saat mengambil barang.</p>
+  </aside>
+</div>
+<div id="berhasil" class="kotak struk" hidden>
+  <h2>Pesanan tercatat</h2>
+  <p>Simpan kode ini untuk mengambil barang.</p>
+  <p id="kode" class="kode"></p>
+  <p id="ringkas"></p>
+  <a class="tombol" href="/">Kembali ke produk</a>
+</div>
 {% endblock %}
