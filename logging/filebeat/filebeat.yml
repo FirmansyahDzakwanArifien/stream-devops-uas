@@ -1,14 +1,17 @@
 # Log container Lapak Kampus dikirim ke Logstash
-filebeat.inputs:
-  - type: filestream
-    id: docker-containers
-    paths:
-      - /var/lib/docker/containers/*/*-json.log
-    # file kecil tetap terbaca (bawaan Filebeat 9 menunggu 1024 byte)
-    prospector.scanner.fingerprint.enabled: false
-    file_identity.native: ~
-    parsers:
-      - container: ~
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - config:
+            - type: filestream
+              id: docker-${data.docker.container.id}
+              prospector.scanner.fingerprint.enabled: false
+              file_identity.native: ~
+              parsers:
+                - container: ~
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*-json.log
 
 processors:
   - add_docker_metadata:
