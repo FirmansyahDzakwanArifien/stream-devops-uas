@@ -89,6 +89,16 @@ stage('Health Check Staging') {
 
 ## Bukti untuk laporan
 
+## Bukti uji lokal
+
+Pada 29 Desember 2026, stack dijalankan secara lokal untuk
+memverifikasi endpoint health check eksternal:
+
+```powershell
+docker compose up -d --build
+docker compose ps
+curl.exe -i http://localhost:8088/health
+
 - Screenshot stage Deploy Staging dan Health Check Staging di Jenkins.
 - Log perintah Ansible yang menunjukkan playbook selesai tanpa gagal.
 - Output `curl http://127.0.0.1:8088/health`.
