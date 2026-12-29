@@ -22,7 +22,7 @@ Buat data view `nginx-logs-*` dan `app-logs-*` dengan time field `@timestamp`.
 | No | Judul | Data view | Isi |
 | --- | --- | --- | --- |
 | 1 | Request per waktu | nginx-logs-* | Count per @timestamp |
-| 2 | Status HTTP | nginx-logs-* | Pie, `status` |
+| 2 | Status HTTP | nginx-logs-* | Pie, `response` |
 | 3 | URL teratas | nginx-logs-* | Top 10 `url.keyword` |
 | 4 | Lama request | nginx-logs-* | Average `request_time` per @timestamp |
 | 5 | Level log aplikasi | app-logs-* | Bar, `level.keyword` per `service.keyword` |
