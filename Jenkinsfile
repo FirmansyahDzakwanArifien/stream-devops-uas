@@ -55,9 +55,23 @@ pipeline {
     post {
         success {
             echo 'Build dan Unit Test BERHASIL!'
+            withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
+                sh '''
+                    curl -H "Content-Type: application/json" -X POST \
+                    -d '{"content": "✅ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' BERHASIL! (Branch: '"${BRANCH_NAME}"')"}' \
+                    "$DISCORD_WEBHOOK"
+                '''
+            }
         }
         failure {
             echo 'Pipeline gagal, silakan cek stage yang error.'
+            withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
+                sh '''
+                    curl -H "Content-Type: application/json" -X POST \
+                    -d '{"content": "❌ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' GAGAL! Cek Console Output: '"${BUILD_URL}"'"}' \
+                    "$DISCORD_WEBHOOK"
+                '''
+            }
         }
     }
 }
