@@ -1,0 +1,24 @@
+# Log container Lapak Kampus dikirim ke Logstash
+filebeat.inputs:
+  - type: filestream
+    id: docker-containers
+    paths:
+      - /var/lib/docker/containers/*/*-json.log
+    # file kecil tetap terbaca (bawaan Filebeat 9 menunggu 1024 byte)
+    prospector.scanner.fingerprint.enabled: false
+    file_identity.native: ~
+    parsers:
+      - container: ~
+
+processors:
+  - add_docker_metadata:
+      host: "unix:///var/run/docker.sock"
+  # hanya container yang diberi label com.monitorlab.app=true
+  - drop_event:
+      when:
+        not:
+          equals:
+            container.labels.com_monitorlab_app: "true"
+
+output.logstash:
+  hosts: ["${LOGSTASH_HOSTS:logstash:5044}"]
