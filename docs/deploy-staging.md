@@ -98,6 +98,21 @@ memverifikasi endpoint health check eksternal:
 docker compose up -d --build
 docker compose ps
 curl.exe -i http://localhost:8088/health
+```
+
+Hasilnya, service `app`, `order`, `db`, `nginx`, dan
+`prometheus` berstatus healthy. Endpoint `/health` mengembalikan
+HTTP 200 dengan isi:
+
+```json
+{"env":"staging","service":"app","status":"ok","version":"dev"}
+```
+
+Uji lokal ini membuktikan route Nginx dan endpoint `/health`
+berjalan. Pipeline Jenkins tetap belum dijalankan karena
+Jenkinsfile belum tersedia.
+
+## Bukti untuk laporan
 
 - Screenshot stage Deploy Staging dan Health Check Staging di Jenkins.
 - Log perintah Ansible yang menunjukkan playbook selesai tanpa gagal.
