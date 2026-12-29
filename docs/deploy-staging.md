@@ -87,7 +87,6 @@ stage('Health Check Staging') {
 - Rollback memakai versi sebelumnya yang dicatat `deploy.yml` di
   berkas `versi-sebelumnya`.
 
-## Bukti untuk laporan
 
 ## Bukti uji lokal
 
