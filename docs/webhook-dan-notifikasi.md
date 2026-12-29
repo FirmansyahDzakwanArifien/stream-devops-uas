@@ -61,3 +61,11 @@ post {
 }
 
 ```
+## Hasil Verifikasi Akhir
+
+- **GitHub Webhook → Jenkins:** Terverifikasi melalui build otomatis pada `develop` (Build `#5`) dan PR `#34`.
+- **Notifikasi Discord (`#notifikasi-ci`):** Terverifikasi melalui blok `post` pada `Jenkinsfile` menggunakan credential `discord-webhook-url` (pesan `✅ [Jenkins - Lapak Kampus] Build #1 BERHASIL! (Branch: PR-34)` berhasil terkirim otomatis).
+- **Status PR & Issue:** PR `#28` (dokumentasi), PR `#30` (`Jenkinsfile`), dan PR `#34` (integrasi blok `post` Discord) telah di-merge ke `develop`; Issue `#18` ditutup.
+
+### Bukti Notifikasi Discord
+![Bukti Notifikasi Discord CI](assets/bukti-discord-ci.png.png)
