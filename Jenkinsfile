@@ -40,6 +40,16 @@ pipeline {
                 failure { echo 'Unit Test gagal, cek log di atas.' }
             }
         }
+
+        stage('Image Scan') {
+            steps {
+                sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 image --quiet --format json stream-app:latest > trivy.json'
+            }
+            post {
+                success { archiveArtifacts artifacts: 'trivy.json' }
+                failure { echo 'Image Scan gagal, cek log di atas.' }
+            }
+        }
     }
 
     post {
