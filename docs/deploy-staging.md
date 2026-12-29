@@ -5,22 +5,45 @@ untuk pipeline CD Lapak Kampus.
 
 ## Prasyarat
 
-- Jenkins berjalan di server yang sama dengan staging.
-- File kata sandi Ansible Vault tersedia di `~/.lapak-vault-pass`.
-- File kata sandi Vault tidak disimpan di repository.
+- Jenkins berjalan di dalam container yang terpisah dari server
+  staging.
+- Server staging beralamat `10.11.110.110` dan port staging adalah
+  `8088`.
+- Jenkins mempunyai akses SSH ke server staging.
 - Inventory yang dipakai adalah `ansible/inventory/staging`.
-- Port staging adalah `8088`.
+- Inventory staging yang dipakai pipeline memakai
+  `ansible_connection=ssh`, bukan `ansible_connection=local`.
+- Sandi Ansible Vault disimpan di Jenkins Credentials sebagai
+  secret file dengan ID `lapak-vault-pass`.
+- Sandi Vault tidak disimpan di repository.
 - Versi aplikasi memakai short commit hash, misalnya `abc123`.
+
+## Koneksi Jenkins ke server staging
+
+Jenkins berjalan di dalam container yang terpisah dari server
+staging. Karena itu, deploy dari Jenkins dijalankan Ansible
+menuju server staging `10.11.110.110` melalui SSH.
+
+Nilai `ansible_connection=local` hanya cocok kalau playbook
+dijalankan langsung di server staging. Nilai itu tidak dipakai
+pada pipeline karena Jenkins tidak berjalan di server staging.
+
+Health check juga menembak `http://10.11.110.110:8088/health`
+karena alamat `127.0.0.1` dari dalam container Jenkins akan
+menunjuk ke container Jenkins sendiri, bukan ke server staging.
 
 ## Alur
 
 ```text
-Jenkins Deploy Staging
+Jenkins di container
+  -> Stage Deploy Staging mengambil sandi Vault dari
+     Jenkins Credentials
+  -> Ansible terhubung lewat SSH ke server staging
   -> Ansible menjalankan deploy.yml
   -> Docker Compose menyalakan stack staging
   -> Compose menunggu db, app, order, nginx, dan prometheus healthy
   -> Jenkins Health Check Staging
-  -> curl http://127.0.0.1:8088/health
+  -> curl http://10.11.110.110:8088/health
   -> Nginx meneruskan request ke app:8000/health
 ```
 
@@ -40,13 +63,15 @@ stage('Deploy Staging') {
             ).trim()
         }
 
-        dir('ansible') {
-            sh '''
-                ansible-playbook deploy.yml \
-                  -i inventory/staging \
-                  --vault-password-file "$HOME/.lapak-vault-pass" \
-                  -e app_version="$APP_VERSION"
-            '''
+        withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_PASS_FILE')]) {
+            dir('ansible') {
+                sh '''
+                    ansible-playbook deploy.yml \
+                      -i inventory/staging \
+                      --vault-password-file "$VAULT_PASS_FILE" \
+                      -e app_version="$APP_VERSION"
+                '''
+            }
         }
     }
 }
@@ -57,7 +82,7 @@ stage('Health Check Staging') {
             for attempt in 1 2 3; do
               echo "Health check staging percobaan $attempt dari 3"
 
-              if curl -fsS --max-time 10 http://127.0.0.1:8088/health; then
+              if curl -fsS --max-time 10 http://10.11.110.110:8088/health; then
                 echo "Staging sehat"
                 exit 0
               fi
@@ -75,18 +100,25 @@ stage('Health Check Staging') {
 }
 ```
 
+Sandi Vault diambil memakai `withCredentials` tipe file dengan ID
+`lapak-vault-pass`. Path file sementaranya tersedia lewat variabel
+`VAULT_PASS_FILE` dan diteruskan ke opsi `--vault-password-file`.
+
 ## Perilaku kegagalan
 
+- Bila koneksi SSH ke server staging gagal, stage Deploy Staging
+  gagal dan stage Health Check Staging tidak dijalankan.
+- Bila secret file Vault tidak ditemukan di Jenkins Credentials,
+  stage Deploy Staging gagal dan pipeline dinyatakan gagal.
 - Bila stage Deploy Staging gagal, stage Health Check Staging tidak
   dijalankan dan pipeline dinyatakan gagal.
 - Bila endpoint `/health` belum merespons sukses, health check
   diulang sampai tiga percobaan dengan jeda 30 detik.
 - Bila tiga percobaan gagal, pipeline dinyatakan gagal.
 - Pemeriksaan lanjutan dilakukan dengan `docker compose ps` dan
-  `docker compose logs` pada folder stack staging.
+  `docker compose logs` pada folder stack staging di server.
 - Rollback memakai versi sebelumnya yang dicatat `deploy.yml` di
   berkas `versi-sebelumnya`.
-
 
 ## Bukti uji lokal
 
@@ -115,5 +147,5 @@ Jenkinsfile belum tersedia.
 
 - Screenshot stage Deploy Staging dan Health Check Staging di Jenkins.
 - Log perintah Ansible yang menunjukkan playbook selesai tanpa gagal.
-- Output `curl http://127.0.0.1:8088/health`.
+- Output `curl http://10.11.110.110:8088/health`.
 - Output `docker compose ps` yang menunjukkan service healthy.
