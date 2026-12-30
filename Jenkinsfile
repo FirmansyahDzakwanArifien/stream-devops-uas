@@ -150,6 +150,14 @@ pipeline {
                 }
             }
         }
+        stage('Cek Domain Publik') {
+            when { branch 'develop' }
+            steps {
+                sh '''
+                    curl -fsS --max-time 15 -I https://lapak-kampus.cyphera.my.id | head -n 1
+                '''
+            }
+        }
 
     post {
         success {
