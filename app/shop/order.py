@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS orders (
 NEW_COLUMNS = (("method", "koperasi"), ("status", "menunggu"))
 METHODS = ("koperasi", "online")
 MAX_LINES, MAX_QTY = 10, 10
+RELEASE_PATH = "/internal/release"
 
 
 def init_db(engine):
@@ -108,7 +109,7 @@ def create_app(url=None, catalog=catalog_call):
         for item, product in zip(data["items"], body["items"]):
             size = item.get("size", "")
             if product["sizes"] and size not in product["sizes"]:
-                catalog("/internal/release", {"items": wanted})
+                catalog(RELEASE_PATH, {"items": wanted})
                 return jsonify(error=f"Pilih ukuran untuk {product['name']}."), 400
             lines.append({"id": item["id"], "name": product["name"], "size": size if product["sizes"] else "",
                           "qty": item["qty"], "price": product["price"]})
@@ -123,7 +124,7 @@ def create_app(url=None, catalog=catalog_call):
                            {**order, "items": json.dumps(lines)})
         except SQLAlchemyError:
             app.log.error("pesanan gagal disimpan, stok dikembalikan")
-            catalog("/internal/release", {"items": wanted})
+            catalog(RELEASE_PATH, {"items": wanted})
             return jsonify(error="Pesanan gagal disimpan."), 500
         app.log.info("pesanan %s dibuat, total %s", order["code"], order["total"])
         return jsonify(order), 201
@@ -151,7 +152,7 @@ def create_app(url=None, catalog=catalog_call):
         # Pesanan lama belum menyimpan id barang, jadi stoknya tidak bisa dikembalikan otomatis
         items = [{"id": i["id"], "qty": i["qty"]} for i in order["items"] if "id" in i]
         if items:
-            status, _ = catalog("/internal/release", {"items": items})
+            status, _ = catalog(RELEASE_PATH, {"items": items})
             if status != 200:
                 app.log.error("stok pesanan %s gagal dikembalikan", order["code"])
         return jsonify(load(code))
