@@ -1,8 +1,8 @@
-\# Production Approval dan Automatic Rollback
+# Production Approval dan Automatic Rollback
 
 
 
-\## 1. Tujuan
+## 1. Tujuan
 
 
 
@@ -14,7 +14,7 @@ Proses deployment dilakukan melalui Jenkins dengan persetujuan manual sebelum ap
 
 
 
-\## 2. Konfigurasi Production
+## 2. Konfigurasi Production
 
 
 
@@ -23,21 +23,13 @@ Environment staging dan production menggunakan server yang sama dengan port berb
 
 
 | Komponen | Konfigurasi |
-
 |---|---|
-
 | Server | IP private server kelompok |
-
 | Staging | Port 8088 |
-
 | Production | Port 8089 |
-
 | Environment | production |
-
 | Database | lapak\_production |
-
 | Inventory | ansible/inventory/production |
-
 | Playbook | ansible/deploy.yml |
 
 
@@ -50,7 +42,7 @@ Pada pipeline Jenkins, konfigurasi koneksi akan ditimpa menjadi SSH agar deploym
 
 
 
-\## 3. Jenkins Credentials
+## 3. Jenkins Credentials
 
 
 
@@ -68,7 +60,7 @@ Credential digunakan melalui mekanisme `withCredentials` dan tidak disimpan dala
 
 
 
-\## 4. Alur Production Deployment
+## 4. Alur Production Deployment
 
 
 
@@ -76,25 +68,25 @@ Urutan proses deployment adalah:
 
 
 
-1\. Jenkins menyelesaikan proses CI dan deployment staging.
+1. Jenkins menyelesaikan proses CI dan deployment staging.
 
-2\. Jenkins meminta persetujuan manual melalui Production Approval.
+2. Jenkins meminta persetujuan manual melalui Production Approval.
 
-3\. Setelah disetujui, Jenkins membaca image production yang sedang berjalan.
+3. Setelah disetujui, Jenkins membaca image production yang sedang berjalan.
 
-4\. Jenkins menyimpan identitas image tersebut sebagai versi sebelumnya.
+4. Jenkins menyimpan identitas image tersebut sebagai versi sebelumnya.
 
-5\. Jenkins menjalankan Ansible `deploy.yml` menggunakan versi aplikasi terbaru.
+5. Jenkins menjalankan Ansible `deploy.yml` menggunakan versi aplikasi terbaru.
 
-6\. Jenkins melakukan health check melalui endpoint production.
+6. Jenkins melakukan health check melalui endpoint production.
 
-7\. Jika health check berhasil, deployment dinyatakan berhasil.
+7. Jika health check berhasil, deployment dinyatakan berhasil.
 
-8\. Jika deployment atau health check gagal, Jenkins menjalankan automatic rollback.
+8. Jika deployment atau health check gagal, Jenkins menjalankan automatic rollback.
 
 
 
-\## 5. Production Approval
+## 5. Production Approval
 
 
 
@@ -134,7 +126,7 @@ stage('Production Approval') {
 
 
 
-\## 6. Production Deployment
+## 6. Production Deployment
 
 
 
@@ -172,7 +164,7 @@ Pada Jenkins, koneksi Ansible akan menggunakan SSH dengan parameter host, user, 
 
 
 
-\## 7. Production Health Check
+## 7. Production Health Check
 
 
 
@@ -204,7 +196,7 @@ Kegagalan health check akan memicu automatic rollback.
 
 
 
-\## 8. Automatic Rollback
+## 8. Automatic Rollback
 
 
 
@@ -242,7 +234,7 @@ Setelah rollback, Jenkins melakukan pemeriksaan health check kembali untuk memas
 
 
 
-\## 9. Kriteria Keberhasilan
+## 9. Kriteria Keberhasilan
 
 
 
@@ -250,23 +242,23 @@ Implementasi dinyatakan berhasil apabila:
 
 
 
-1\. Jenkins meminta persetujuan manual sebelum deployment production.
+1. Jenkins meminta persetujuan manual sebelum deployment production.
 
-2\. Deployment menggunakan koneksi SSH dan Ansible Vault melalui Jenkins Credentials.
+2. Deployment menggunakan koneksi SSH dan Ansible Vault melalui Jenkins Credentials.
 
-3\. Aplikasi production berjalan pada port 8089.
+3. Aplikasi production berjalan pada port 8089.
 
-4\. Health check dilakukan maksimal tiga kali dengan jeda 30 detik.
+4. Health check dilakukan maksimal tiga kali dengan jeda 30 detik.
 
-5\. Deployment yang gagal memicu rollback otomatis.
+5. Deployment yang gagal memicu rollback otomatis.
 
-6\. Rollback mengembalikan image ke versi sebelumnya.
+6. Rollback mengembalikan image ke versi sebelumnya.
 
-7\. Aplikasi kembali sehat setelah rollback.
+7. Aplikasi kembali sehat setelah rollback.
 
 
 
-\## 10. Bukti Implementasi
+## 10. Bukti Implementasi
 
 
 
