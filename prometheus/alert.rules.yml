@@ -1,0 +1,77 @@
+
+groups:
+  - name: lapak-monitoring-alerts
+    rules:
+
+      # 1. Service tidak tersedia
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} tidak tersedia"
+          description: "Target {{ $labels.instance }} tidak merespons scrape selama lebih dari 1 menit."
+
+      # 2. Penggunaan CPU lebih dari 80%
+      - alert: HighCPUUsage
+        expr: |
+          100 * (1 - avg by (instance) (
+            rate(node_cpu_seconds_total{mode="idle"}[5m])
+          )) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Penggunaan CPU tinggi"
+          description: "CPU pada {{ $labels.instance }} melebihi 80% selama 5 menit."
+
+      # 3. Penggunaan RAM lebih dari 85%
+      - alert: HighMemoryUsage
+        expr: |
+          100 * (
+            1 -
+            node_memory_MemAvailable_bytes /
+            node_memory_MemTotal_bytes
+          ) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Penggunaan memory tinggi"
+          description: "Penggunaan RAM pada {{ $labels.instance }} melebihi 85%."
+
+      # 4. Sisa disk kurang dari 15%
+      - alert: DiskSpaceCritical
+        expr: |
+          100 * (
+            node_filesystem_avail_bytes{
+              fstype!~"tmpfs|devtmpfs|overlay|squashfs",
+              mountpoint="/"
+            } /
+            node_filesystem_size_bytes{
+              fstype!~"tmpfs|devtmpfs|overlay|squashfs",
+              mountpoint="/"
+            }
+          ) < 15
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk hampir penuh"
+          description: "Sisa kapasitas disk pada {{ $labels.instance }} kurang dari 15%."
+
+      # 5. HTTP error 5xx lebih dari 5%
+      - alert: HighHTTPErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(http_requests_total[2m])), 0.001)
+          ) * 100 > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HTTP error rate tinggi"
+          description: "Persentase HTTP 5xx aplikasi melebihi 5% selama 2 menit."
