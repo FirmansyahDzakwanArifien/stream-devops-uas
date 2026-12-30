@@ -76,5 +76,9 @@ pipeline {
                 '''
             }
         }
+        always {
+         sh 'docker image prune -f || true'
+         echo 'Cleanup workspace dan image dangling selesai.'
+     }
     }
 }
