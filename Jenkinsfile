@@ -1,6 +1,9 @@
 pipeline {
     agent any
-
+        options {
+            timeout(time: 15, unit: 'MINUTES')
+                disableConcurrentBuilds()
+ }
     stages {
         stage('Checkout') {
             steps {
@@ -73,5 +76,9 @@ pipeline {
                 '''
             }
         }
+        always {
+         sh 'docker image prune -f || true'
+         echo 'Cleanup workspace dan image dangling selesai.'
+     }
     }
 }
