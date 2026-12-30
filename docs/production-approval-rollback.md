@@ -306,3 +306,8 @@ Bukti yang perlu dikumpulkan:
 - Jenkins hanya membangun `main`, `develop`, `release`, dan Pull Request, sehingga branch `feature/20-rollback-ridho` tidak muncul sebelum PR dibuka.
 - Menu `Configure` tidak diberikan ke akun mahasiswa.
 - Perubahan `Jenkinsfile` menunggu *stage staging* selesai di-merge ke `develop` agar tidak bentrok.
+
+## Skenario Uji Rollback & Bukti UAS
+- **Simulasi gagal:** hentikan/rusakkan health check port `8089` atau pakai tag image salah saat uji.
+- **Hasil yang diharapkan:** health check gagal setelah 3x percobaan (jeda 30 detik), memicu rollback otomatis ke versi sebelumnya, dan tercatat di log.
+- **Bukti yang perlu disimpan:** screenshot log indexing Jenkins, hasil run PR ke `develop`, respons `https://lapak-kampus.cyphera.my.id`, dan catatan tanpa kredensial plaintext.
