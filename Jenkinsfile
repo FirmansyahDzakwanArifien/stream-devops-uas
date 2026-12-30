@@ -101,7 +101,7 @@ pipeline {
         }
 
         stage('Production Approval') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 input(
                     message: 'Apakah Anda menyetujui deployment ke production?',
@@ -112,7 +112,7 @@ pipeline {
         }
 
         stage('Deploy Production') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
                                  file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
@@ -136,7 +136,7 @@ pipeline {
         }
 
         stage('Health Check Production') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 sh '''
                     for attempt in 1 2 3; do
@@ -153,7 +153,6 @@ pipeline {
                     exit 1
                 '''
             }
-            
             post {
                 failure {
                     echo 'Health Check Production gagal, menjalankan automatic rollback...'
@@ -180,9 +179,10 @@ pipeline {
                     }
                 }
             }
+        }
 
         stage('Cek Domain Publik') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 sh '''
                     curl -fsS --max-time 15 -I https://lapak-kampus.cyphera.my.id | head -n 1
