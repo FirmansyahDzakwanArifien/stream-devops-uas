@@ -60,6 +60,7 @@ pipeline {
                                  file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
                     dir('ansible') {
                         sh '''
+                            rm -rf .venv ../app/.venv ../app/.pytest_cache
                             ansible-playbook deploy.yml -i inventory/staging \
                               --vault-password-file "$VAULT_FILE" \
                               -e app_version="$(git rev-parse --short HEAD)" \
