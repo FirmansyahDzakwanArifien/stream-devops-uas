@@ -68,4 +68,4 @@ post {
 - **Status PR & Issue:** PR `#28` (dokumentasi), PR `#30` (`Jenkinsfile`), dan PR `#34` (integrasi blok `post` Discord) telah di-merge ke `develop`; Issue `#18` ditutup.
 
 ### Bukti Notifikasi Discord
-![Bukti Notifikasi Discord CI](assets/bukti-discord-ci.png.png)
+![Bukti Notifikasi Discord CI](assets/bukti-discord-ci.png)
