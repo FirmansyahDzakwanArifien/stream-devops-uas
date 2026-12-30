@@ -153,6 +153,7 @@ pipeline {
                     exit 1
                 '''
             }
+            
             post {
                 failure {
                     echo 'Health Check Production gagal, menjalankan automatic rollback...'
@@ -160,10 +161,17 @@ pipeline {
                                      file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
                         dir('ansible') {
                             sh '''
+                                PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PROD_HOST" 'cat /opt/lapak-kampus/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
+                                if [ -z "$PREV_REF" ]; then
+                                  echo "versi-sebelumnya kosong/tidak ditemukan di server, rollback dibatalkan"
+                                  exit 1
+                                fi
+                                PREV_VERSION="${PREV_REF##*:}"
+                                echo "Rollback ke app_version: $PREV_VERSION (dari $PREV_REF)"
                                 ansible-playbook deploy.yml -i inventory/production \
                                   --vault-password-file "$VAULT_FILE" \
                                   -e deploy_env=production \
-                                  -e rollback=true \
+                                  -e app_version="$PREV_VERSION" \
                                   -e ansible_connection=ssh -e ansible_host="$PROD_HOST" -e ansible_user=cyphera \
                                   -e ansible_ssh_private_key_file="$KEY_FILE" \
                                   --ssh-common-args="-o StrictHostKeyChecking=accept-new"
@@ -172,7 +180,6 @@ pipeline {
                     }
                 }
             }
-        }
 
         stage('Cek Domain Publik') {
             when { branch 'develop' }
