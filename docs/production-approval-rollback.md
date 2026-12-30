@@ -28,13 +28,13 @@ Environment staging dan production menggunakan server yang sama dengan port berb
 | Staging | Port 8088 |
 | Production | Port 8089 |
 | Environment | production |
-| Database | lapak\_production |
+| Database | lapak_production |
 | Inventory | ansible/inventory/production |
 | Playbook | ansible/deploy.yml |
 
 
 
-File `ansible/inventory/production/hosts.yml` tetap menggunakan `ansible\_connection: local` sesuai kesepakatan tim.
+File `ansible/inventory/production/hosts.yml` tetap menggunakan `ansible_connection: local` sesuai kesepakatan tim.
 
 
 
@@ -50,9 +50,9 @@ Jenkins menggunakan dua credential:
 
 
 
-\- `lapak-deploy-key`: SSH private key untuk mengakses server.
+- `lapak-deploy-key`: SSH private key untuk mengakses server.
 
-\- `lapak-vault-pass`: Secret file untuk membuka Ansible Vault.
+- `lapak-vault-pass`: Secret file untuk membuka Ansible Vault.
 
 
 
@@ -103,23 +103,14 @@ Contoh stage:
 
 
 ```groovy
-
 stage('Production Approval') {
-
-&#x20;   steps {
-
-&#x20;       input(
-
-&#x20;           message: 'Apakah Anda menyetujui deployment ke production?',
-
-&#x20;           ok: 'Approve',
-
-&#x20;           submitter: 'admin'
-
-&#x20;       )
-
-&#x20;   }
-
+    steps {
+        input(
+            message: 'Apakah Anda menyetujui deployment ke production?',
+            ok: 'Approve',
+            submitter: 'admin'
+        )
+    }
 }
 
 ```
@@ -148,13 +139,10 @@ Contoh perintah Ansible:
 
 ```bash
 
-ansible-playbook deploy.yml \\
-
-&#x20; -i inventory/production \\
-
-&#x20; -e deploy\_env=production \\
-
-&#x20; -e app\_version="$APP\_VERSION"
+ansible-playbook deploy.yml \
+  -i inventory/production \
+  -e deploy_env=production \
+  -e app_version="$APP_VERSION"
 
 ```
 
@@ -182,13 +170,10 @@ Pemeriksaan dilakukan maksimal tiga kali dengan jeda 30 detik di antara percobaa
 
 Ketentuan:
 
-\- HTTP 200 berarti aplikasi sehat.
-
-\- Jika percobaan pertama gagal, Jenkins menunggu 30 detik.
-
-\- Jika percobaan kedua gagal, Jenkins menunggu 30 detik.
-
-\- Jika percobaan ketiga gagal, health check dinyatakan gagal.
+- HTTP 200 berarti aplikasi sehat.
+- Jika percobaan pertama gagal, Jenkins menunggu 30 detik.
+- Jika percobaan kedua gagal, Jenkins menunggu 30 detik.
+- Jika percobaan ketiga gagal, health check dinyatakan gagal.
 
 
 
