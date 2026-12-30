@@ -7,7 +7,7 @@ untuk pipeline CD Lapak Kampus.
 
 - Jenkins berjalan di dalam container yang terpisah dari server
   staging.
-- Server staging beralamat `10.11.110.110` dan port staging adalah
+- Server staging beralamat `$STAGING_HOST` dan port staging adalah
   `8088`.
 - Jenkins mempunyai akses SSH ke server staging.
 - Inventory yang dipakai adalah `ansible/inventory/staging`.
@@ -22,13 +22,13 @@ untuk pipeline CD Lapak Kampus.
 
 Jenkins berjalan di dalam container yang terpisah dari server
 staging. Karena itu, deploy dari Jenkins dijalankan Ansible
-menuju server staging `10.11.110.110` melalui SSH.
+menuju server staging `$STAGING_HOST` melalui SSH.
 
 Nilai `ansible_connection=local` hanya cocok kalau playbook
 dijalankan langsung di server staging. Nilai itu tidak dipakai
 pada pipeline karena Jenkins tidak berjalan di server staging.
 
-Health check juga menembak `http://10.11.110.110:8088/health`
+Health check juga menembak `http://$STAGING_HOST:8088/health`
 karena alamat `127.0.0.1` dari dalam container Jenkins akan
 menunjuk ke container Jenkins sendiri, bukan ke server staging.
 
@@ -43,7 +43,7 @@ Jenkins di container
   -> Docker Compose menyalakan stack staging
   -> Compose menunggu db, app, order, nginx, dan prometheus healthy
   -> Jenkins Health Check Staging
-  -> curl http://10.11.110.110:8088/health
+  -> curl http://$STAGING_HOST:8088/health
   -> Nginx meneruskan request ke app:8000/health
 ```
 
@@ -82,7 +82,7 @@ stage('Health Check Staging') {
             for attempt in 1 2 3; do
               echo "Health check staging percobaan $attempt dari 3"
 
-              if curl -fsS --max-time 10 http://10.11.110.110:8088/health; then
+              if curl -fsS --max-time 10 http://$STAGING_HOST:8088/health; then
                 echo "Staging sehat"
                 exit 0
               fi
@@ -147,5 +147,5 @@ Jenkinsfile belum tersedia.
 
 - Screenshot stage Deploy Staging dan Health Check Staging di Jenkins.
 - Log perintah Ansible yang menunjukkan playbook selesai tanpa gagal.
-- Output `curl http://10.11.110.110:8088/health`.
+- Output `curl http://$STAGING_HOST:8088/health`.
 - Output `docker compose ps` yang menunjukkan service healthy.
