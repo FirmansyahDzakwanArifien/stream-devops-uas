@@ -53,6 +53,27 @@ pipeline {
                 failure { echo 'Image Scan gagal, cek log di atas.' }
             }
         }
+        stage('Deploy Staging') {
+            when { branch 'develop' }
+            steps {
+                withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                    dir('ansible') {
+                        sh '''
+                            ansible-playbook deploy.yml -i inventory/staging \
+                              --vault-password-file "$VAULT_FILE" \
+                              -e app_version="$(git rev-parse --short HEAD)" \
+                              -e ansible_connection=ssh -e ansible_host="$STAGING_HOST" -e ansible_user=cyphera \
+                              -e ansible_ssh_private_key_file="$KEY_FILE" \
+                              --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                        '''
+                    }
+                }
+            }
+            post {
+                failure { echo 'Deploy Staging gagal, cek log di atas.' }
+            }
+        }
     }
 
     post {
