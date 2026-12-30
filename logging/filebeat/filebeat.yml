@@ -1,0 +1,27 @@
+# Log container Lapak Kampus dikirim ke Logstash
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - config:
+            - type: filestream
+              id: docker-${data.docker.container.id}
+              prospector.scanner.fingerprint.enabled: false
+              file_identity.native: ~
+              parsers:
+                - container: ~
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*-json.log
+
+processors:
+  - add_docker_metadata:
+      host: "unix:///var/run/docker.sock"
+  # hanya container yang diberi label com.monitorlab.app=true
+  - drop_event:
+      when:
+        not:
+          equals:
+            container.labels.com_monitorlab_app: "true"
+
+output.logstash:
+  hosts: ["${LOGSTASH_HOSTS:logstash:5044}"]
