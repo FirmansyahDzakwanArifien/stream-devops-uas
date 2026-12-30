@@ -286,3 +286,23 @@ Bukti yang perlu dikumpulkan:
 
 \- Bukti endpoint production mengembalikan HTTP 200.
 
+
+## Pembaruan Konfigurasi & Kendala Pipeline (30 Des 2026)
+
+### 1. Spesifikasi Deployment Production
+- **Staging:** port `8088`
+- **Production:** port `8089` (satu server dengan staging)
+- **Credentials Jenkins:** `lapak-deploy-key` dan `lapak-vault-pass`
+- **Domain publik:** `https://lapak-kampus.cyphera.my.id`
+
+### 2. Alur Stage Production (Menunggu Merge Staging)
+1. **Production Approval** (`input` step manual)
+2. **Deploy Production** (target port `8089`)
+3. **Health Check Production** (3x percobaan, jeda 30 detik) + **Automatic Rollback** jika gagal
+4. **Cek Domain Publik** (`lapak-kampus.cyphera.my.id`)
+
+### 3. Kendala Multibranch Pipeline Jenkins
+- Job `lapak-kampus` dikelola lewat *Configuration as Code* (JCasC).
+- Jenkins hanya membangun `main`, `develop`, `release`, dan Pull Request, sehingga branch `feature/20-rollback-ridho` tidak muncul sebelum PR dibuka.
+- Menu `Configure` tidak diberikan ke akun mahasiswa.
+- Perubahan `Jenkinsfile` menunggu *stage staging* selesai di-merge ke `develop` agar tidak bentrok.
