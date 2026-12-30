@@ -75,22 +75,29 @@ pipeline {
                 failure { echo 'Deploy Staging gagal, cek log di atas.' }
             }
         }
-        stage('Production Approval') {
+        stage('Deploy Production') {
             when { branch 'develop' }
             steps {
-                input(
-                    message: 'Apakah Anda menyetujui deployment ke production?',
-                    ok: 'Approve',
-                    submitter: 'admin'
-                )
+                withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                    dir('ansible') {
+                        sh '''
+                            rm -rf .venv ../app/.venv ../app/.pytest_cache
+                            ansible-playbook deploy.yml -i inventory/production \
+                              --vault-password-file "$VAULT_FILE" \
+                              -e deploy_env=production \
+                              -e app_version="$(git rev-parse --short HEAD)" \
+                              -e ansible_connection=ssh -e ansible_host="$PROD_HOST" -e ansible_user=cyphera \
+                              -e ansible_ssh_private_key_file="$KEY_FILE" \
+                              --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                        '''
+                    }
+                }
+            }
+            post {
+                failure { echo 'Deploy Production gagal, cek log di atas.' }
             }
         }
-        }
-        post {
-            failure { echo 'Health Check Staging gagal, cek log di atas.' }
-        }
-    }
-}
 
     post {
         success {
