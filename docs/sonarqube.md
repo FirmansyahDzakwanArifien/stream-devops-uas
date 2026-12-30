@@ -51,3 +51,11 @@ Server ini memakai tingkat Blocker, High, Medium, Low, Info. High dipakai sebaga
 | 3 | `app/shop/order.py` | 111 | High | Maintainability | Teks `"/internal/release"` ditulis 3 kali | Jadikan satu konstanta, misalnya `RELEASE_PATH` |
 
 Status semua temuan: **Open**.
+
+## Catatan coverage 0%
+
+Setelah pytest dan sebelum scan, sesuaikan path di laporan coverage:
+
+```bash
+sed -i 's|<source>shop</source>|<source>app/shop</source>|' coverage.xml
+```
