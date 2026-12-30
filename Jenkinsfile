@@ -44,28 +44,23 @@ pipeline {
             }
         }
 
-        stage('SAST SonarQube') {
-            agent { docker { image 'sonarsource/sonar-scanner-cli'; reuseNode true } }
+        stage('SonarQube') {
+            agent {
+                docker {
+                    image 'sonarsource/sonar-scanner-cli'
+                    args '--network sonarqube-lab_sonarnet'
+                    reuseNode true
+                }
+            }
             environment { SONAR_USER_HOME = "${WORKSPACE}/.sonar" }
             steps {
                 sh "sed -i 's|<source>shop</source>|<source>app/shop</source>|' coverage.xml"
-                withSonarQubeEnv('SonarQube') {
-                    sh 'sonar-scanner'
+                withSonarQubeEnv('sonarqube') {
+                    sh 'sonar-scanner -Dsonar.token="$SONAR_AUTH_TOKEN" -Dsonar.qualitygate.wait=true'
                 }
             }
             post {
-                failure { echo 'Scan SonarQube gagal, cek log di atas.' }
-            }
-        }
-
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-            post {
-                failure { echo 'Quality Gate tidak lulus.' }
+                failure { echo 'SonarQube / Quality Gate gagal, cek log di atas.' }
             }
         }
 
