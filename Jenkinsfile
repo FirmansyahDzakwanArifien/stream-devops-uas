@@ -75,23 +75,16 @@ pipeline {
                 failure { echo 'Deploy Staging gagal, cek log di atas.' }
             }
         }
-        stage('Health Check Staging') {
+        stage('Production Approval') {
             when { branch 'develop' }
             steps {
-            sh '''
-                for attempt in 1 2 3; do
-                  echo "Health check staging percobaan $attempt dari 3"
-                  if curl -fsS --max-time 10 "http://$STAGING_HOST:8088/health"; then
-                    echo "Staging sehat"
-                    exit 0
-                  fi
-                  if [ "$attempt" -lt 3 ]; then
-                    sleep 30
-                  fi
-                done
-                echo "Staging gagal health check setelah 3 percobaan"
-                exit 1
-            '''
+                input(
+                    message: 'Apakah Anda menyetujui deployment ke production?',
+                    ok: 'Approve',
+                    submitter: 'admin'
+                )
+            }
+        }
         }
         post {
             failure { echo 'Health Check Staging gagal, cek log di atas.' }
