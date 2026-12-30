@@ -1,6 +1,9 @@
 pipeline {
     agent any
-
+        options {
+            timeout(time: 15, unit: 'MINUTES')
+                disableConcurrentBuilds()
+ }
     stages {
         stage('Checkout') {
             steps {
