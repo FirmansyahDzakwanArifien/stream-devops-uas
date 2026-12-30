@@ -1,5 +1,6 @@
 deploy_env: staging
 app_port: 8088
+grafana_port: 3001
 app_version: "1.0.0"
 db_name: lapak_staging
 db_password: "{{ vault_db_password }}"

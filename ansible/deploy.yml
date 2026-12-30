@@ -14,7 +14,7 @@
         path: "{{ app_dir }}/{{ item }}"
         state: directory
         mode: "0755"
-      loop: ["", nginx, prometheus, src]
+      loop: ["", nginx, prometheus, grafana, alertmanager, src]
 
     - name: Salin berkas Compose
       ansible.builtin.copy:
@@ -22,13 +22,27 @@
         dest: "{{ app_dir }}/docker-compose.yml"
         mode: "0644"
 
-    - name: Salin konfigurasi Nginx dan Prometheus
+    - name: Salin konfigurasi layanan monitoring
       ansible.builtin.copy:
         src: "{{ repo_dir }}/{{ item }}/"
         dest: "{{ app_dir }}/{{ item }}/"
-        mode: "0644"
-      loop: [nginx, prometheus]
+        mode: preserve
+      loop: [nginx, prometheus, grafana]
       register: konfigurasi
+
+    - name: Template dashboard Grafana sesuai environment
+      ansible.builtin.template:
+        src: "{{ repo_dir }}/grafana/provisioning/dashboards/lapak-kampus.json"
+        dest: "{{ app_dir }}/grafana/provisioning/dashboards/lapak-kampus.json"
+        mode: "0644"
+      register: dashboard_template
+
+    - name: Salin konfigurasi Alertmanager
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/alertmanager/alertmanager.yml"
+        dest: "{{ app_dir }}/alertmanager/alertmanager.yml"
+        mode: "0644"
+      register: konfigurasi_alertmanager
 
     - name: Tulis berkas .env
       ansible.builtin.template:
@@ -85,11 +99,11 @@
       register: naik
       changed_when: naik.stderr is search('(Created|Recreated|Started)')
 
-    - name: Muat ulang Nginx dan Prometheus bila konfigurasinya berubah
+    - name: Muat ulang layanan monitoring bila konfigurasinya berubah
       ansible.builtin.command:
-        cmd: docker compose restart nginx prometheus
+        cmd: docker compose restart nginx prometheus grafana alertmanager
         chdir: "{{ app_dir }}"
-      when: konfigurasi is changed
+      when: konfigurasi is changed or konfigurasi_alertmanager is changed or dashboard_template is changed
       changed_when: true
 
     - name: Catat versi sebelumnya untuk rollback

@@ -80,8 +80,6 @@ services:
   prometheus:
     <<: *common
     image: prom/prometheus:v3.17.0
-    ports:
-      - "9090:9090"
     volumes:
       - ./prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
@@ -139,7 +137,7 @@ services:
     <<: *common
     image: grafana/grafana:12.3.1
     ports:
-      - "3000:3000"
+      - "${GRAFANA_PORT:-3000}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?isi GRAFANA_ADMIN_PASSWORD di .env}
@@ -160,8 +158,6 @@ services:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - ./alertmanager/discord_webhook_url:/etc/alertmanager/secrets/discord_webhook_url:ro
       - alertmanager_data:/alertmanager
-    ports:
-      - "9093:9093"
     networks: [lapak]
 
 networks:
