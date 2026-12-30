@@ -44,6 +44,26 @@ pipeline {
             }
         }
 
+        stage('SonarQube') {
+            agent {
+                docker {
+                    image 'sonarsource/sonar-scanner-cli'
+                    args '--network sonarqube-lab_sonarnet'
+                    reuseNode true
+                }
+            }
+            environment { SONAR_USER_HOME = "${WORKSPACE}/.sonar" }
+            steps {
+                sh "sed -i 's|<source>shop</source>|<source>app/shop</source>|' coverage.xml"
+                withSonarQubeEnv('sonarqube') {
+                    sh 'sonar-scanner -Dsonar.token="$SONAR_AUTH_TOKEN" -Dsonar.qualitygate.wait=true'
+                }
+            }
+            post {
+                failure { echo 'SonarQube / Quality Gate gagal, cek log di atas.' }
+            }
+        }
+
         stage('Image Scan') {
             steps {
                 sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 image --quiet --format json stream-app:latest > trivy.json'
