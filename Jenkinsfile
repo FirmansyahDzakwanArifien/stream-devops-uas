@@ -53,4 +53,9 @@ pipeline {
             echo 'Pipeline gagal, silakan cek stage yang error.'
         }
     }
+
+    always {
+            sh 'docker image prune -f || true'
+            echo 'Cleanup workspace dan image dangling selesai.'
+        }
 }
