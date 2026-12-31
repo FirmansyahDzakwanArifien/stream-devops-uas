@@ -43,7 +43,16 @@ pipeline {
                 failure { echo 'Unit Test gagal, cek log di atas.' }
             }
         }
-
+        stage('Archive') {
+            steps {
+                archiveArtifacts artifacts: 'coverage.xml', allowEmptyArchive: true
+            }
+            post {
+                failure {
+                    echo 'Stage Archive gagal, cek log di atas.'
+                }
+            }
+        }
         stage('SonarQube') {
             agent {
                 docker {
