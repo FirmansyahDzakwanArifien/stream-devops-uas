@@ -59,3 +59,27 @@ Setelah pytest dan sebelum scan, sesuaikan path di laporan coverage:
 ```bash
 sed -i 's|<source>shop</source>|<source>app/shop</source>|' coverage.xml
 ```
+
+## SonarQube di Jenkins
+
+Stage `SonarQube` jalan setelah `Unit Test`. Alurnya kurang lebih begini:
+
+1. Path di `coverage.xml` disesuaikan dulu ke `app/shop`, biar coverage-nya kebaca.
+2. `sonar-scanner` mengirim hasil analisis ke server SonarQube.
+3. Karena pakai `sonar.qualitygate.wait=true`, scanner menunggu hasil Quality Gate. Kalau nggak lolos, pipeline otomatis berhenti.
+
+## Bukti Quality Gate gagal (PR #47, tidak di-merge)
+
+Di percobaan ini aku sengaja menambahkan kode tanpa unit test. Hasilnya coverage new code turun jadi 56.7% (minimal 70%), jadi Quality Gate gagal dan stage setelahnya tidak dijalankan.
+
+Stage View di Jenkins:
+
+![Stage View Jenkins](img/1-jenkins-stage-view-PR47.png)
+
+Console Output:
+
+![Console Output](img/2-console-quality-gate-failed.png)
+
+Overview di SonarQube:
+
+![Overview SonarQube](img/3-sonarqube-coverage-failed.png)
