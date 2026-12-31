@@ -44,6 +44,26 @@ pipeline {
             }
         }
 
+        stage('SonarQube') {
+            agent {
+                docker {
+                    image 'sonarsource/sonar-scanner-cli'
+                    args '--network sonarqube-lab_sonarnet'
+                    reuseNode true
+                }
+            }
+            environment { SONAR_USER_HOME = "${WORKSPACE}/.sonar" }
+            steps {
+                sh "sed -i 's|<source>shop</source>|<source>app/shop</source>|' coverage.xml"
+                withSonarQubeEnv('sonarqube') {
+                    sh 'sonar-scanner -Dsonar.token="$SONAR_AUTH_TOKEN" -Dsonar.qualitygate.wait=true'
+                }
+            }
+            post {
+                failure { echo 'SonarQube / Quality Gate gagal, cek log di atas.' }
+            }
+        }
+
         stage('Image Scan') {
             steps {
                 sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 image --quiet --format json stream-app:latest > trivy.json'
@@ -53,7 +73,51 @@ pipeline {
                 failure { echo 'Image Scan gagal, cek log di atas.' }
             }
         }
+        stage('Deploy Staging') {
+            when { branch 'develop' }
+            steps {
+                withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                    dir('ansible') {
+                        sh '''
+                            rm -rf .venv ../app/.venv ../app/.pytest_cache
+                            ansible-playbook deploy.yml -i inventory/staging \
+                              --vault-password-file "$VAULT_FILE" \
+                              -e app_version="$(git rev-parse --short HEAD)" \
+                              -e ansible_connection=ssh -e ansible_host="$STAGING_HOST" -e ansible_user=cyphera \
+                              -e ansible_ssh_private_key_file="$KEY_FILE" \
+                              --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                        '''
+                    }
+                }
+            }
+            post {
+                failure { echo 'Deploy Staging gagal, cek log di atas.' }
+            }
+        }
+        stage('Health Check Staging') {
+            when { branch 'develop' }
+            steps {
+            sh '''
+                for attempt in 1 2 3; do
+                  echo "Health check staging percobaan $attempt dari 3"
+                  if curl -fsS --max-time 10 "http://$STAGING_HOST:8088/health"; then
+                    echo "Staging sehat"
+                    exit 0
+                  fi
+                  if [ "$attempt" -lt 3 ]; then
+                    sleep 30
+                  fi
+                done
+                echo "Staging gagal health check setelah 3 percobaan"
+                exit 1
+            '''
+        }
+        post {
+            failure { echo 'Health Check Staging gagal, cek log di atas.' }
+        }
     }
+}
 
     post {
         success {
