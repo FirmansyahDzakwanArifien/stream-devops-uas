@@ -101,99 +101,105 @@ pipeline {
         }
 
         stage('Production Approval') {
-            when { branch 'main' }
+            when { branch 'develop' }
             steps {
                 input(
-                    message: 'Apakah Anda menyetujui deployment ke production?',
-                    ok: 'Approve',
-                    submitter: 'admin'
+                    message: 'Setujui deployment ke production?',
+                    ok: 'Approve'
                 )
             }
-        }
-
-        stage('Deploy Production') {
-            when { branch 'main' }
-            steps {
-                withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
-                    dir('ansible') {
-                        sh '''
-                            rm -rf .venv ../app/.venv ../app/.pytest_cache
-                            ansible-playbook deploy.yml -i inventory/production \
-                              --vault-password-file "$VAULT_FILE" \
-                              -e deploy_env=production \
-                              -e app_version="$(git rev-parse --short HEAD)" \
-                              -e ansible_connection=ssh -e ansible_host="$PROD_HOST" -e ansible_user=cyphera \
-                              -e ansible_ssh_private_key_file="$KEY_FILE" \
-                              --ssh-common-args="-o StrictHostKeyChecking=accept-new"
-                        '''
-                    }
-                }
-            }
             post {
-                failure { echo 'Deploy Production gagal, cek log di atas.' }
+                failure { echo 'Production Approval ditolak atau dibatalkan.' }
             }
         }
 
-        stage('Health Check Production') {
-            when { branch 'main' }
+        stage('Deploy & Verify Production') {
+            when { branch 'develop' }
             steps {
-                sh '''
-                    for attempt in 1 2 3; do
-                      echo "Health check production percobaan $attempt dari 3"
-                      if curl -fsS --max-time 10 "http://$PROD_HOST:8089/health"; then
-                        echo "Production sehat"
-                        exit 0
-                      fi
-                      if [ "$attempt" -lt 3 ]; then
-                        sleep 30
-                      fi
-                    done
-                    echo "Production gagal health check setelah 3 percobaan"
-                    exit 1
-                '''
-            }
-            post {
-                failure {
-                    echo 'Health Check Production gagal, menjalankan automatic rollback...'
-                    withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                     file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
-                        dir('ansible') {
+                script {
+                    def prodFailed = false
+                    try {
+                        stage('Deploy Production') {
+                            withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                             file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                                dir('ansible') {
+                                    sh '''
+                                        rm -rf .venv ../app/.venv ../app/.pytest_cache
+                                        ansible-playbook deploy.yml -i inventory/production \
+                                          --vault-password-file "$VAULT_FILE" \
+                                          -e deploy_env=production \
+                                          -e app_version="$(git rev-parse --short HEAD)" \
+                                          -e ansible_connection=ssh -e ansible_host="$PRODUCTION_HOST" -e ansible_user=cyphera \
+                                          -e ansible_ssh_private_key_file="$KEY_FILE" \
+                                          --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                                    '''
+                                }
+                            }
+                        }
+
+                        stage('Health Check Production') {
                             sh '''
-                                PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PROD_HOST" 'cat /opt/lapak-kampus/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
-                                if [ -z "$PREV_REF" ]; then
-                                  echo "versi-sebelumnya kosong/tidak ditemukan di server, rollback dibatalkan"
-                                  exit 1
-                                fi
-                                PREV_VERSION="${PREV_REF##*:}"
-                                echo "Rollback ke app_version: $PREV_VERSION (dari $PREV_REF)"
-                                ansible-playbook deploy.yml -i inventory/production \
-                                  --vault-password-file "$VAULT_FILE" \
-                                  -e deploy_env=production \
-                                  -e app_version="$PREV_VERSION" \
-                                  -e ansible_connection=ssh -e ansible_host="$PROD_HOST" -e ansible_user=cyphera \
-                                  -e ansible_ssh_private_key_file="$KEY_FILE" \
-                                  --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                                for attempt in 1 2 3; do
+                                  echo "Health check production percobaan $attempt dari 3"
+                                  if curl -fsS --max-time 10 "http://$PRODUCTION_HOST:8089/health"; then
+                                    echo "Production sehat"
+                                    exit 0
+                                  fi
+                                  if [ "$attempt" -lt 3 ]; then
+                                    sleep 30
+                                  fi
+                                done
+                                echo "Production gagal health check setelah 3 percobaan"
+                                exit 1
                             '''
                         }
+                    } catch (err) {
+                        prodFailed = true
+                        echo "Production gagal (${err.message}), menjalankan automatic rollback..."
+                        withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                         file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                            dir('ansible') {
+                                sh '''
+                                    PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PRODUCTION_HOST" 'cat ~/lapak/production/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
+                                    if [ -z "$PREV_REF" ]; then
+                                      echo "versi-sebelumnya kosong/tidak ditemukan di ~/lapak/production/versi-sebelumnya"
+                                      exit 1
+                                    fi
+                                    PREV_VERSION="${PREV_REF##*:}"
+                                    echo "Rollback ke app_version: $PREV_VERSION (dari $PREV_REF)"
+                                    ansible-playbook deploy.yml -i inventory/production \
+                                      --vault-password-file "$VAULT_FILE" \
+                                      -e deploy_env=production \
+                                      -e app_version="$PREV_VERSION" \
+                                      -e ansible_connection=ssh -e ansible_host="$PRODUCTION_HOST" -e ansible_user=cyphera \
+                                      -e ansible_ssh_private_key_file="$KEY_FILE" \
+                                      --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                                '''
+                            }
+                        }
+                        currentBuild.result = 'FAILURE'
+                        error("Deployment production gagal dan rollback sudah dijalankan.")
                     }
                 }
             }
         }
 
         stage('Cek Domain Publik') {
-            when { branch 'main' }
+            when { branch 'develop' }
             steps {
                 sh '''
                     curl -fsS --max-time 15 -I https://lapak-kampus.cyphera.my.id | head -n 1
                 '''
+            }
+            post {
+                failure { echo 'Cek Domain Publik gagal.' }
             }
         }
     }
 
     post {
         success {
-            echo 'Build dan Unit Test BERHASIL!'
+            echo 'Pipeline BERHASIL!'
             withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                 sh '''
                     curl -H "Content-Type: application/json" -X POST \
