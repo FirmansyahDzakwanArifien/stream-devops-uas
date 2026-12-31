@@ -30,13 +30,6 @@
       loop: [nginx, prometheus, grafana]
       register: konfigurasi
 
-    - name: Template dashboard Grafana sesuai environment
-      ansible.builtin.template:
-        src: "{{ repo_dir }}/grafana/provisioning/dashboards/lapak-kampus.json"
-        dest: "{{ app_dir }}/grafana/provisioning/dashboards/lapak-kampus.json"
-        mode: "0644"
-      register: dashboard_template
-
     - name: Salin konfigurasi Alertmanager
       ansible.builtin.copy:
         src: "{{ repo_dir }}/alertmanager/alertmanager.yml"
@@ -103,7 +96,7 @@
       ansible.builtin.command:
         cmd: docker compose restart nginx prometheus grafana alertmanager
         chdir: "{{ app_dir }}"
-      when: konfigurasi is changed or konfigurasi_alertmanager is changed or dashboard_template is changed
+      when: konfigurasi is changed or konfigurasi_alertmanager is changed
       changed_when: true
 
     - name: Catat versi sebelumnya untuk rollback

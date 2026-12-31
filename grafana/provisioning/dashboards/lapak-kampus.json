@@ -88,7 +88,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name=~\"lapak-{{ deploy_env }}-.*\"}[5m])) * 100",
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name=~\"lapak-.*\"}[5m])) * 100",
           "legendFormat": "{{name}}"
         }
       ],
@@ -126,7 +126,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "container_memory_working_set_bytes{job=\"cadvisor\",name=~\"lapak-{{ deploy_env }}-.*\"}",
+          "expr": "container_memory_working_set_bytes{job=\"cadvisor\",name=~\"lapak-.*\"}",
           "legendFormat": "{{name}}"
         }
       ],
@@ -164,12 +164,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (name) (rate(container_fs_reads_bytes_total{job=\"cadvisor\",name=~\"lapak-{{ deploy_env }}-.*\"}[5m]))",
+          "expr": "sum by (name) (rate(container_fs_reads_bytes_total{job=\"cadvisor\",name=~\"lapak-.*\"}[5m]))",
           "legendFormat": "Read - {{name}}"
         },
         {
           "refId": "B",
-          "expr": "sum by (name) (rate(container_fs_writes_bytes_total{job=\"cadvisor\",name=~\"lapak-{{ deploy_env }}-.*\"}[5m]))",
+          "expr": "sum by (name) (rate(container_fs_writes_bytes_total{job=\"cadvisor\",name=~\"lapak-.*\"}[5m]))",
           "legendFormat": "Write - {{name}}"
         }
       ],
