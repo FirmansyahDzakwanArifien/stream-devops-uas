@@ -9,6 +9,10 @@ yang sama; bedakan lewat field `project`.
 
 Kibana: port 5602 di server, login sebagai `elastic`.
 
+## Kenapa terpisah dari `docker-compose.yml`
+Compose utama dipasang sekali per environment (staging dan production). ELK cukup satu untuk satu
+server: kalau digabung, ELK berjalan dua kali, memakan RAM dua kali lipat, dan port Kibana bentrok.
+
 ## Cek
 Buka toko, buat satu pesanan, dan (di staging) akses `/api/debug/error`. Di Kibana Dev Tools:
 
