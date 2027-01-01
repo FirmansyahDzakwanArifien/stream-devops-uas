@@ -4,7 +4,7 @@ COPY app/ .
 RUN python -m venv --without-pip /venv && pip --python /venv/bin/python install -r requirements.txt .
 
 FROM python:3.13-alpine
-RUN pip uninstall -y pip && adduser -D -H lapak
+RUN apk upgrade --no-cache && pip uninstall -y pip && adduser -D -H lapak
 COPY --from=builder /venv /venv
 USER lapak
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1
