@@ -133,6 +133,14 @@ pipeline {
         stage('Production Approval') {
             when { branch 'main' }
             steps {
+                withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
+                    // gagal mengirim pesan tidak boleh menggagalkan rilis
+                    sh '''
+                        curl -sS -H "Content-Type: application/json" -X POST \
+                        -d '{"content": "⏳ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' menunggu approval production: '"${BUILD_URL}"'console"}' \
+                        "$DISCORD_WEBHOOK" || true
+                    '''
+                }
                 input(
                     message: 'Setujui deployment ke production?',
                     ok: 'Approve',
