@@ -69,3 +69,7 @@ post {
 
 ### Bukti Notifikasi Discord
 ![Bukti Notifikasi Discord CI](assets/bukti-discord-ci.png)
+
+## Notifikasi menunggu approval
+
+Sebelum stage Production Approval berhenti, pipeline mengirim pesan ke Discord berisi link build. Approval tetap dilakukan di Jenkins lewat `input` step oleh `admin`.
