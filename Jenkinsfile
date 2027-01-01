@@ -135,7 +135,7 @@ pipeline {
             withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                 sh '''
                     curl -H "Content-Type: application/json" -X POST \
-                    -d '{"content": "âœ… **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' BERHASIL! (Branch: '"${BRANCH_NAME}"')"}' \
+                    -d '{"content": "✅ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' BERHASIL! (Branch: '"${BRANCH_NAME}"')"}' \
                     "$DISCORD_WEBHOOK"
                 '''
             }
@@ -145,7 +145,7 @@ pipeline {
             withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                 sh '''
                     curl -H "Content-Type: application/json" -X POST \
-                    -d '{"content": "âŒ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' GAGAL! Cek Console Output: '"${BUILD_URL}"'"}' \
+                    -d '{"content": "❌ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' GAGAL! Cek Console Output: '"${BUILD_URL}"'"}' \
                     "$DISCORD_WEBHOOK"
                 '''
             }

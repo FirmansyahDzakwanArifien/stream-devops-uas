@@ -1,4 +1,4 @@
-﻿---
+---
 # Menjalankan Lapak Kampus versi tertentu di staging atau production.
 #   ansible-playbook deploy.yml -i inventory/staging --vault-password-file ~/.lapak-vault-pass -e app_version=abc123
 - name: Deploy Lapak Kampus
@@ -41,7 +41,7 @@
       ansible.builtin.copy:
         content: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
         dest: "{{ app_dir }}/alertmanager/discord_webhook_url"
-        mode: "0600"
+        mode: "0644"
       no_log: true
       register: konfigurasi_webhook
 
