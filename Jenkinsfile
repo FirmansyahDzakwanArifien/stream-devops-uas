@@ -1,7 +1,7 @@
 pipeline {
     agent any
     options {
-        timeout(time: 15, unit: 'MINUTES')
+        timeout(time: 30, unit: 'MINUTES')
         disableConcurrentBuilds()
         buildDiscarder(logRotator(artifactNumToKeepStr: '5'))
     }
@@ -19,7 +19,7 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh 'docker build -t stream-app:latest .'
+                sh 'docker build -t stream-app:latest -t lapak-kampus:$(git rev-parse --short HEAD) .'
             }
             post {
                 failure {
@@ -84,7 +84,7 @@ pipeline {
         }
 
         stage('Deploy Staging') {
-            when { branch 'develop' }
+            when { anyOf { branch 'develop'; branch 'main' } }
             steps {
                 withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
                                  file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
@@ -108,7 +108,7 @@ pipeline {
         }
 
         stage('Health Check Staging') {
-            when { branch 'develop' }
+            when { anyOf { branch 'develop'; branch 'main' } }
             steps {
                 sh '''
                     for attempt in 1 2 3; do
@@ -214,6 +214,9 @@ pipeline {
                         error("Deployment production gagal dan rollback sudah dijalankan.")
                     }
                 }
+            }
+            post {
+                failure { echo 'Deploy & Verify Production gagal, cek hasil rollback di log.' }
             }
         }
 
