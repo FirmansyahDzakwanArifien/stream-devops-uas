@@ -1,0 +1,105 @@
+# Stack log terpusat Lapak Kampus. Satu stack untuk semua environment di server:
+# Filebeat membaca container yang berlabel co.elastic.logs/enabled=true.
+name: lapak-logging
+
+x-common: &common
+  restart: unless-stopped
+  networks: [logging]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  elasticsearch:
+    <<: *common
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION:-9.6.0}
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms768m -Xmx768m
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?isi ELASTIC_PASSWORD}
+      xpack.security.http.ssl.enabled: "false"
+      xpack.ml.enabled: "false"
+    volumes: ["es_data:/usr/share/elasticsearch/data"]
+    mem_limit: 1600m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # Sekali jalan: akun untuk Kibana dan Logstash, lalu template index.
+  setup:
+    <<: *common
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION:-9.6.0}
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD:?isi KIBANA_PASSWORD}
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD:?isi LOGSTASH_WRITER_PASSWORD}
+    entrypoint: ["bash", "/setup.sh"]
+    volumes: ["./setup.sh:/setup.sh:ro"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+
+  logstash:
+    <<: *common
+    image: docker.elastic.co/logstash/logstash:${ELASTIC_VERSION:-9.6.0}
+    environment:
+      LS_JAVA_OPTS: -Xms384m -Xmx384m
+      XPACK_MONITORING_ENABLED: "false"
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD}
+    volumes: ["./logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro"]
+    mem_limit: 1g
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9600"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  kibana:
+    <<: *common
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION:-9.6.0}
+    ports: ["${KIBANA_PORT:-5602}:5601"]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?isi KIBANA_ENCRYPTION_KEY}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes: ["kibana_data:/usr/share/kibana/data"]
+    mem_limit: 1300m
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status | grep -q '\"level\":\"available\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  filebeat:
+    <<: *common
+    image: docker.elastic.co/beats/filebeat:${ELASTIC_VERSION:-9.6.0}
+    user: root
+    command: ["--strict.perms=false", "-e"]
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat_data:/usr/share/filebeat/data
+    mem_limit: 256m
+    depends_on:
+      logstash: { condition: service_healthy }
+
+networks:
+  logging:
+
+volumes:
+  es_data:
+  kibana_data:
+  filebeat_data:

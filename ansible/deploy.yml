@@ -107,6 +107,45 @@
       when: konfigurasi is changed or konfigurasi_alertmanager is changed or konfigurasi_webhook is changed
       changed_when: true
 
+    - name: Stack log terpusat (ELK)
+      when: enable_logging | default(false)
+      block:
+        - name: Buat folder ELK
+          ansible.builtin.file:
+            path: "{{ app_dir }}/logging/{{ item }}"
+            state: directory
+            mode: "0755"
+          loop: ["", filebeat, logstash]
+
+        - name: Salin berkas ELK
+          ansible.builtin.copy:
+            src: "{{ repo_dir }}/logging/{{ item }}"
+            dest: "{{ app_dir }}/logging/{{ item }}"
+            mode: "0644"
+          loop: [docker-compose.yml, setup.sh, filebeat/filebeat.yml, logstash/logstash.conf]
+          register: konfigurasi_elk
+
+        - name: Tulis berkas .env ELK
+          ansible.builtin.template:
+            src: logging.env.j2
+            dest: "{{ app_dir }}/logging/.env"
+            mode: "0600"
+          no_log: true
+
+        - name: Jalankan stack ELK
+          ansible.builtin.command:
+            cmd: docker compose up -d --wait --wait-timeout 300
+            chdir: "{{ app_dir }}/logging"
+          register: elk_naik
+          changed_when: elk_naik.stderr is search('(Created|Recreated)')
+
+        - name: Muat ulang Logstash dan Filebeat bila konfigurasinya berubah
+          ansible.builtin.command:
+            cmd: docker compose restart logstash filebeat
+            chdir: "{{ app_dir }}/logging"
+          when: konfigurasi_elk is changed and elk_naik is not changed
+          changed_when: true
+
     - name: Catat versi sebelumnya untuk rollback
       ansible.builtin.copy:
         content: "{{ berjalan.stdout.split(':') | last }}\n"

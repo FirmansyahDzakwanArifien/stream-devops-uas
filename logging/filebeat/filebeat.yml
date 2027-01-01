@@ -16,12 +16,15 @@ filebeat.autodiscover:
 processors:
   - add_docker_metadata:
       host: "unix:///var/run/docker.sock"
-  # hanya container yang diberi label com.monitorlab.app=true
+  # hanya container Lapak Kampus (project lapak-*) yang berlabel co.elastic.logs/enabled=true
   - drop_event:
       when:
         not:
-          equals:
-            container.labels.com_monitorlab_app: "true"
+          and:
+            - equals:
+                container.labels.co_elastic_logs/enabled: "true"
+            - regexp:
+                container.labels.com_docker_compose_project: "^lapak-"
 
 output.logstash:
   hosts: ["${LOGSTASH_HOSTS:logstash:5044}"]
