@@ -202,26 +202,28 @@ pipeline {
                     } catch (err) {
                         prodFailed = true
                         echo "Production gagal (${err.message}), menjalankan automatic rollback..."
-                        withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                         file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
-                                         string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
-                            dir('ansible') {
-                                sh '''
-                                    PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PRODUCTION_HOST" 'cat ~/lapak/production/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
-                                    if [ -z "$PREV_REF" ]; then
-                                      echo "versi-sebelumnya kosong/tidak ditemukan di ~/lapak/production/versi-sebelumnya"
-                                      exit 1
-                                    fi
-                                    PREV_VERSION="${PREV_REF##*:}"
-                                    echo "Rollback ke versi sebelumnya: $PREV_VERSION"
-                                    ansible-playbook deploy.yml -i inventory/production \
-                                      --vault-password-file "$VAULT_FILE" \
-                                      -e deploy_env=production \
-                                      -e app_version="$PREV_VERSION" \
-                                      -e ansible_connection=ssh -e ansible_host="$PRODUCTION_HOST" -e ansible_user=cyphera \
-                                      -e ansible_ssh_private_key_file="$KEY_FILE" \
-                                      --ssh-common-args="-o StrictHostKeyChecking=accept-new"
-                                '''
+                        stage('Rollback Production') {
+                            withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                             file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                             string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
+                                dir('ansible') {
+                                    sh '''
+                                        PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PRODUCTION_HOST" 'cat ~/lapak/production/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
+                                        if [ -z "$PREV_REF" ]; then
+                                          echo "versi-sebelumnya kosong/tidak ditemukan di ~/lapak/production/versi-sebelumnya"
+                                          exit 1
+                                        fi
+                                        PREV_VERSION="${PREV_REF##*:}"
+                                        echo "Rollback ke versi sebelumnya: $PREV_VERSION"
+                                        ansible-playbook deploy.yml -i inventory/production \
+                                          --vault-password-file "$VAULT_FILE" \
+                                          -e deploy_env=production \
+                                          -e app_version="$PREV_VERSION" \
+                                          -e ansible_connection=ssh -e ansible_host="$PRODUCTION_HOST" -e ansible_user=cyphera \
+                                          -e ansible_ssh_private_key_file="$KEY_FILE" \
+                                          --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                                    '''
+                                }
                             }
                         }
                         currentBuild.result = 'FAILURE'
