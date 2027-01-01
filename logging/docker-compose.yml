@@ -71,6 +71,8 @@ services:
       XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
       XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
       NODE_OPTIONS: --max-old-space-size=768
+      # agar sesi tidak menimpa Kibana lain di host yang sama
+      XPACK_SECURITY_COOKIENAME: sid_lapak
     volumes: ["kibana_data:/usr/share/kibana/data"]
     mem_limit: 1300m
     depends_on:
