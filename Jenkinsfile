@@ -77,7 +77,8 @@ pipeline {
             when { branch 'develop' }
             steps {
                 withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                 string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                     dir('ansible') {
                         sh '''
                             rm -rf .venv ../app/.venv ../app/.pytest_cache
@@ -125,7 +126,7 @@ pipeline {
             withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                 sh '''
                     curl -H "Content-Type: application/json" -X POST \
-                    -d '{"content": "✅ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' BERHASIL! (Branch: '"${BRANCH_NAME}"')"}' \
+                    -d '{"content": "âœ… **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' BERHASIL! (Branch: '"${BRANCH_NAME}"')"}' \
                     "$DISCORD_WEBHOOK"
                 '''
             }
@@ -135,7 +136,7 @@ pipeline {
             withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                 sh '''
                     curl -H "Content-Type: application/json" -X POST \
-                    -d '{"content": "❌ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' GAGAL! Cek Console Output: '"${BUILD_URL}"'"}' \
+                    -d '{"content": "âŒ **[Jenkins - Lapak Kampus]** Build #'"${BUILD_NUMBER}"' GAGAL! Cek Console Output: '"${BUILD_URL}"'"}' \
                     "$DISCORD_WEBHOOK"
                 '''
             }

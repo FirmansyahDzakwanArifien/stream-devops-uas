@@ -1,4 +1,4 @@
----
+﻿---
 # Menjalankan Lapak Kampus versi tertentu di staging atau production.
 #   ansible-playbook deploy.yml -i inventory/staging --vault-password-file ~/.lapak-vault-pass -e app_version=abc123
 - name: Deploy Lapak Kampus
@@ -36,6 +36,14 @@
         dest: "{{ app_dir }}/alertmanager/alertmanager.yml"
         mode: "0644"
       register: konfigurasi_alertmanager
+
+    - name: Tulis secret Discord webhook Alertmanager
+      ansible.builtin.copy:
+        content: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
+        dest: "{{ app_dir }}/alertmanager/discord_webhook_url"
+        mode: "0600"
+      no_log: true
+      register: konfigurasi_webhook
 
     - name: Tulis berkas .env
       ansible.builtin.template:
@@ -96,7 +104,7 @@
       ansible.builtin.command:
         cmd: docker compose restart nginx prometheus grafana alertmanager
         chdir: "{{ app_dir }}"
-      when: konfigurasi is changed or konfigurasi_alertmanager is changed
+      when: konfigurasi is changed or konfigurasi_alertmanager is changed or konfigurasi_webhook is changed
       changed_when: true
 
     - name: Catat versi sebelumnya untuk rollback
