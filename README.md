@@ -102,7 +102,7 @@ Pipeline ditulis di [`Jenkinsfile`](Jenkinsfile) dan dijalankan oleh job Multibr
 
 Webhook GitHub memicu build secara otomatis. Untuk menjalankan ulang, buka job di Jenkins lalu pilih **Build Now** pada branch yang dimaksud.
 
-Stage yang tersedia saat ini: Checkout, Build, Unit Test, SonarQube, Image Scan, Archive, Deploy Staging, Health Check Staging.
+Stage yang tersedia saat ini: Checkout, Build, Unit Test, SonarQube, Image Scan, Archive, Deploy Staging, Health Check Staging. Di `main` dilanjutkan Production Approval, Deploy & Verify Production (dengan rollback otomatis), dan Cek Domain Publik.
 
 ## Ansible
 
