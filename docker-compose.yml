@@ -83,6 +83,8 @@ services:
   prometheus:
     <<: *common
     image: prom/prometheus:v3.17.0
+    environment:
+      DEPLOY_ENV: ${DEPLOY_ENV:-development}
     volumes:
       - ./prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
