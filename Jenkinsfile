@@ -1,10 +1,10 @@
 pipeline {
     agent any
-        options {
-            timeout(time: 15, unit: 'MINUTES')
-                disableConcurrentBuilds()
-                buildDiscarder(logRotator(artifactNumToKeepStr: '5'))
- }
+    options {
+        timeout(time: 15, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(artifactNumToKeepStr: '5'))
+    }
     stages {
         stage('Checkout') {
             steps {
@@ -82,6 +82,7 @@ pipeline {
                 failure { echo 'Stage Archive gagal, cek log di atas.' }
             }
         }
+
         stage('Deploy Staging') {
             when { branch 'develop' }
             steps {
@@ -105,33 +106,133 @@ pipeline {
                 failure { echo 'Deploy Staging gagal, cek log di atas.' }
             }
         }
+
         stage('Health Check Staging') {
             when { branch 'develop' }
             steps {
-            sh '''
-                for attempt in 1 2 3; do
-                  echo "Health check staging percobaan $attempt dari 3"
-                  if curl -fsS --max-time 10 "http://$STAGING_HOST:8088/health"; then
-                    echo "Staging sehat"
-                    exit 0
-                  fi
-                  if [ "$attempt" -lt 3 ]; then
-                    sleep 30
-                  fi
-                done
-                echo "Staging gagal health check setelah 3 percobaan"
-                exit 1
-            '''
+                sh '''
+                    for attempt in 1 2 3; do
+                      echo "Health check staging percobaan $attempt dari 3"
+                      if curl -fsS --max-time 10 "http://$STAGING_HOST:8088/health"; then
+                        echo "Staging sehat"
+                        exit 0
+                      fi
+                      if [ "$attempt" -lt 3 ]; then
+                        sleep 30
+                      fi
+                    done
+                    echo "Staging gagal health check setelah 3 percobaan"
+                    exit 1
+                '''
+            }
+            post {
+                failure { echo 'Health Check Staging gagal, cek log di atas.' }
+            }
         }
-        post {
-            failure { echo 'Health Check Staging gagal, cek log di atas.' }
+
+        stage('Production Approval') {
+            when { branch 'main' }
+            steps {
+                input(
+                    message: 'Setujui deployment ke production?',
+                    ok: 'Approve',
+                    submitter: 'admin'
+                )
+            }
+            post {
+                failure { echo 'Production Approval ditolak atau dibatalkan.' }
+            }
+        }
+
+        stage('Deploy & Verify Production') {
+            when { branch 'main' }
+            steps {
+                script {
+                    def prodFailed = false
+                    try {
+                        stage('Deploy Production') {
+                            withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                             file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                             string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
+                                dir('ansible') {
+                                    sh '''
+                                        rm -rf .venv ../app/.venv ../app/.pytest_cache
+                                        ansible-playbook deploy.yml -i inventory/production \
+                                          --vault-password-file "$VAULT_FILE" \
+                                          -e deploy_env=production \
+                                          -e app_version="$(git rev-parse --short HEAD)" \
+                                          -e ansible_connection=ssh -e ansible_host="$PRODUCTION_HOST" -e ansible_user=cyphera \
+                                          -e ansible_ssh_private_key_file="$KEY_FILE" \
+                                          --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                                    '''
+                                }
+                            }
+                        }
+
+                        stage('Health Check Production') {
+                            sh '''
+                                for attempt in 1 2 3; do
+                                  echo "Health check production percobaan $attempt dari 3"
+                                  if curl -fsS --max-time 10 "http://$PRODUCTION_HOST:8089/health"; then
+                                    echo "Production sehat"
+                                    exit 0
+                                  fi
+                                  if [ "$attempt" -lt 3 ]; then
+                                    sleep 30
+                                  fi
+                                done
+                                echo "Production gagal health check setelah 3 percobaan"
+                                exit 1
+                            '''
+                        }
+                    } catch (err) {
+                        prodFailed = true
+                        echo "Production gagal (${err.message}), menjalankan automatic rollback..."
+                        withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
+                                         file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                         string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
+                            dir('ansible') {
+                                sh '''
+                                    PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PRODUCTION_HOST" 'cat ~/lapak/production/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
+                                    if [ -z "$PREV_REF" ]; then
+                                      echo "versi-sebelumnya kosong/tidak ditemukan di ~/lapak/production/versi-sebelumnya"
+                                      exit 1
+                                    fi
+                                    PREV_VERSION="${PREV_REF##*:}"
+                                    echo "Rollback ke app_version: $PREV_VERSION (dari $PREV_REF)"
+                                    ansible-playbook deploy.yml -i inventory/production \
+                                      --vault-password-file "$VAULT_FILE" \
+                                      -e deploy_env=production \
+                                      -e app_version="$PREV_VERSION" \
+                                      -e ansible_connection=ssh -e ansible_host="$PRODUCTION_HOST" -e ansible_user=cyphera \
+                                      -e ansible_ssh_private_key_file="$KEY_FILE" \
+                                      --ssh-common-args="-o StrictHostKeyChecking=accept-new"
+                                '''
+                            }
+                        }
+                        currentBuild.result = 'FAILURE'
+                        error("Deployment production gagal dan rollback sudah dijalankan.")
+                    }
+                }
+            }
+        }
+
+        stage('Cek Domain Publik') {
+            when { branch 'main' }
+            steps {
+                sh '''
+                    curl -fsS --max-time 15 -I https://lapak-kampus.cyphera.my.id | head -n 1
+                '''
+            }
+            post {
+                failure { echo 'Cek Domain Publik gagal.' }
+            }
         }
     }
-}
 
     post {
         success {
-            echo 'Build dan Unit Test BERHASIL!'
+            echo 'Pipeline BERHASIL!'
             withCredentials([string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                 sh '''
                     curl -H "Content-Type: application/json" -X POST \
@@ -151,8 +252,8 @@ pipeline {
             }
         }
         always {
-         sh 'docker image prune -f || true'
-         echo 'Cleanup workspace dan image dangling selesai.'
-     }
+            sh 'docker image prune -f || true'
+            echo 'Cleanup workspace dan image dangling selesai.'
+        }
     }
 }
