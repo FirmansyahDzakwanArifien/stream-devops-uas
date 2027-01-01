@@ -24,7 +24,32 @@ flowchart LR
 | `order` | Pesanan dan pembayaran simulasi, tanpa uang sungguhan |
 | `db` | PostgreSQL |
 | `nginx` | Pintu masuk; `/internal/` dan `/metrics` tidak dibuka ke luar |
-| `prometheus` | Mengambil metrik `app` dan `order` |
+| `prometheus` | Mengambil metrik aplikasi, server, container, dan Nginx |
+
+### Monitoring
+
+Dipasang bersama aplikasi lewat `docker-compose.yml`, satu set per environment.
+
+```mermaid
+flowchart LR
+  App[app dan order] -->|/metrics| Pr[Prometheus]
+  NE[node-exporter] --> Pr
+  CA[cAdvisor] --> Pr
+  NX[nginx-exporter] --> Pr
+  Pr --> G[Grafana]
+  Pr -->|alert rules| Al[Alertmanager] --> DC[Discord]
+```
+
+Grafana: port 3001 (staging) dan 3002 (production).
+
+### Log
+
+Satu stack ELK untuk satu server, di `logging/docker-compose.yml`. Lihat [logging/README.md](logging/README.md).
+
+```mermaid
+flowchart LR
+  C[Container lapak-* berlabel] --> F[Filebeat] --> LS[Logstash :5044] --> E[(Elasticsearch)] --> K[Kibana :5602]
+```
 
 ### Pipeline
 
@@ -34,10 +59,9 @@ Rancangan lengkap. Status tiap bagian ada di [project board](https://github.com/
 flowchart LR
   Dev[Developer] -->|push / PR| GH[GitHub]
   GH -->|webhook| J[Jenkins]
-  J --> T[Build dan unit test] --> S[SonarQube] --> St[Deploy staging] --> G{Persetujuan} --> P[Production]
-  P --> M[Prometheus + Grafana]
-  P --> L[Filebeat + Logstash + Elasticsearch + Kibana]
-  M --> Al[Alertmanager]
+  J --> T[Build dan unit test] --> S[SonarQube] --> I[Image scan] --> Ar[Archive]
+  Ar --> St[Deploy staging] --> H[Health check] --> G{Persetujuan} --> P[Production]
+  P -->|gagal| R[Rollback]
 ```
 
 ## Menjalankan lokal
@@ -45,7 +69,8 @@ flowchart LR
 Butuh Docker dan Docker Compose.
 
 ```bash
-cp .env.example .env      # isi DB_PASSWORD
+cp .env.example .env      # isi DB_PASSWORD dan GRAFANA_ADMIN_PASSWORD
+touch alertmanager/discord_webhook_url   # boleh kosong bila tidak menguji notifikasi
 docker compose up -d --build
 docker compose ps         # tunggu semua healthy
 ```
@@ -77,7 +102,7 @@ Pipeline ditulis di [`Jenkinsfile`](Jenkinsfile) dan dijalankan oleh job Multibr
 
 Webhook GitHub memicu build secara otomatis. Untuk menjalankan ulang, buka job di Jenkins lalu pilih **Build Now** pada branch yang dimaksud.
 
-Stage yang tersedia saat ini: Checkout, Build, Unit Test.
+Stage yang tersedia saat ini: Checkout, Build, Unit Test, SonarQube, Image Scan, Archive, Deploy Staging, Health Check Staging.
 
 ## Ansible
 
@@ -107,7 +132,8 @@ ansible-playbook deploy.yml -i inventory/production --ask-vault-pass -e app_vers
 | Folder | Isi |
 | --- | --- |
 | `app/` | Source aplikasi dan unit test |
-| `nginx/`, `prometheus/` | Konfigurasi service pendukung |
+| `nginx/`, `prometheus/`, `grafana/`, `alertmanager/` | Konfigurasi service pendukung |
+| `logging/` | Stack ELK dan Filebeat |
 | `ansible/` | Playbook, inventory, dan variabel per environment |
 | `docs/` | Dokumentasi |
 
@@ -116,6 +142,8 @@ ansible-playbook deploy.yml -i inventory/production --ask-vault-pass -e app_vers
 - [Alur kerja GitFlow](docs/alur-kerja.md)
 - [Komponen penilaian](docs/komponen.md)
 - [Webhook dan notifikasi](docs/webhook-dan-notifikasi.md)
+- [SonarQube](docs/sonarqube.md)
+- [Trivy](docs/trivy.md)
 - [Rancangan Deploy Staging](docs/deploy-staging.md)
 - [Kredit foto](docs/kredit-foto.md)
 
