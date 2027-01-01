@@ -3,13 +3,11 @@
 Alur: container -> Filebeat -> Logstash -> Elasticsearch -> Kibana.
 
 ## Pasang
-Salin `filebeat/filebeat.yml` dan `logstash/logstash.conf` ke lokasi config yang dipakai ELK di server
-(cadangkan config lama). Container Filebeat perlu mount read-only:
+Stack ada di `logging/docker-compose.yml` dan dijalankan Ansible (`deploy.yml`) saat deploy staging.
+Password disimpan di Ansible Vault. Satu stack ini juga membaca log container production di server
+yang sama; bedakan lewat field `project`.
 
-- `/var/lib/docker/containers`
-- `/var/run/docker.sock`
-
-dan berjalan sebagai user `root`. Lalu restart Logstash dan Filebeat.
+Kibana: port 5602 di server, login sebagai `elastic`.
 
 ## Cek
 Buka toko, buat satu pesanan, dan (di staging) akses `/api/debug/error`. Di Kibana Dev Tools:
@@ -18,18 +16,18 @@ Buka toko, buat satu pesanan, dan (di staging) akses `/api/debug/error`. Di Kiba
 
 Buat data view `nginx-logs-*` dan `app-logs-*` dengan time field `@timestamp`.
 
-## Visualisasi
-| No | Judul | Data view | Isi |
+## Visualisasi (sesuai naskah)
+| No | Bentuk | Data view | Isi |
 | --- | --- | --- | --- |
-| 1 | Request per waktu | nginx-logs-* | Count per @timestamp |
-| 2 | Status HTTP | nginx-logs-* | Pie, `response` |
-| 3 | URL teratas | nginx-logs-* | Top 10 `url.keyword` |
-| 4 | Lama request | nginx-logs-* | Average `request_time` per @timestamp |
-| 5 | Level log aplikasi | app-logs-* | Bar, `level.keyword` per `service.keyword` |
+| 1 | Pie | nginx-logs-* | Distribusi status HTTP, `response` |
+| 2 | Line | nginx-logs-* | Request per menit |
+| 3 | Bar | nginx-logs-* | Top 10 `url.keyword` |
+| 4 | Data table | app-logs-* | Log `level` ERROR/WARN beserta `@timestamp` |
+| 5 | Metric | nginx-logs-* | Total request 24 jam terakhir |
 
 ## Alert
-Rule tipe Elasticsearch query pada `app-logs-*`: `level.keyword : "ERROR"`, count di atas 3 dalam
-5 menit, dicek tiap 1 menit.
+Rule tipe Elasticsearch query pada `app-logs-*`: `level.keyword : "ERROR"`, jumlah di atas 10
+dalam 5 menit, dicek tiap 1 menit.
 
 ## Export
 Stack Management -> Saved Objects -> pilih visualisasi -> Export (Include related objects).
