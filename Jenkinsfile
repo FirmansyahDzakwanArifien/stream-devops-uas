@@ -213,7 +213,7 @@ pipeline {
                                       exit 1
                                     fi
                                     PREV_VERSION="${PREV_REF##*:}"
-                                    echo "Rollback ke app_version: $PREV_VERSION (dari $PREV_REF)"
+                                    echo "Rollback ke versi sebelumnya: $PREV_VERSION"
                                     ansible-playbook deploy.yml -i inventory/production \
                                       --vault-password-file "$VAULT_FILE" \
                                       -e deploy_env=production \
