@@ -2,6 +2,9 @@
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+  # ikut terkirim ke Alertmanager, supaya alert staging dan production bisa dibedakan
+  external_labels:
+    environment: ${DEPLOY_ENV}
 
 rule_files:
   - /etc/prometheus/alert.rules.yml
