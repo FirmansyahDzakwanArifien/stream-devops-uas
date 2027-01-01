@@ -19,7 +19,13 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh 'docker build -t stream-app:latest -t lapak-kampus:$(git rev-parse --short HEAD) .'
+                // tag versi tidak boleh pindah kalau commit yang sama dibangun ulang: container yang
+                // berjalan akan dikira versi lain, sehingga deploy tidak idempoten dan rollback gagal
+                sh '''
+                    docker build -t stream-app:latest .
+                    VERSI="lapak-kampus:$(git rev-parse --short HEAD)"
+                    docker image inspect "$VERSI" > /dev/null 2>&1 || docker tag stream-app:latest "$VERSI"
+                '''
             }
             post {
                 failure {
