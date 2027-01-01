@@ -48,7 +48,9 @@ services:
       LS_JAVA_OPTS: -Xms384m -Xmx384m
       XPACK_MONITORING_ENABLED: "false"
       LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD}
-    volumes: ["./logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro"]
+    volumes:
+      - ./logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - logstash_data:/usr/share/logstash/data
     mem_limit: 1g
     depends_on:
       setup: { condition: service_completed_successfully }
@@ -95,6 +97,12 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - filebeat_data:/usr/share/filebeat/data
     mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "filebeat", "test", "output", "--strict.perms=false"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       logstash: { condition: service_healthy }
 
@@ -104,4 +112,5 @@ networks:
 volumes:
   es_data:
   kibana_data:
+  logstash_data:
   filebeat_data:
