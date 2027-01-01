@@ -55,7 +55,7 @@ def create_base(service, url=None):
         except SQLAlchemyError:
             app.log.error("database tidak bisa dihubungi")
             return jsonify(status="error", **body), 503
-        if deploy_env == "production":  # UJI ROLLBACK: sengaja gagal, dicabut setelah pengujian
+        if os.environ.get("DEPLOY_ENV") == "production":  # UJI ROLLBACK: sengaja gagal, dicabut lagi
             return jsonify(status="error", **body), 503
         return jsonify(status="ok", **body)
 
