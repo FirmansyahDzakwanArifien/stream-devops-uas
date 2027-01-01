@@ -14,7 +14,7 @@
         path: "{{ app_dir }}/{{ item }}"
         state: directory
         mode: "0755"
-      loop: ["", nginx, prometheus, src]
+      loop: ["", nginx, prometheus, grafana, alertmanager, src]
 
     - name: Salin berkas Compose
       ansible.builtin.copy:
@@ -22,13 +22,28 @@
         dest: "{{ app_dir }}/docker-compose.yml"
         mode: "0644"
 
-    - name: Salin konfigurasi Nginx dan Prometheus
+    - name: Salin konfigurasi layanan monitoring
       ansible.builtin.copy:
         src: "{{ repo_dir }}/{{ item }}/"
         dest: "{{ app_dir }}/{{ item }}/"
-        mode: "0644"
-      loop: [nginx, prometheus]
+        mode: preserve
+      loop: [nginx, prometheus, grafana]
       register: konfigurasi
+
+    - name: Salin konfigurasi Alertmanager
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/alertmanager/alertmanager.yml"
+        dest: "{{ app_dir }}/alertmanager/alertmanager.yml"
+        mode: "0644"
+      register: konfigurasi_alertmanager
+
+    - name: Tulis secret Discord webhook Alertmanager
+      ansible.builtin.copy:
+        content: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
+        dest: "{{ app_dir }}/alertmanager/discord_webhook_url"
+        mode: "0644"
+      no_log: true
+      register: konfigurasi_webhook
 
     - name: Tulis berkas .env
       ansible.builtin.template:
@@ -85,12 +100,51 @@
       register: naik
       changed_when: naik.stderr is search('(Created|Recreated|Started)')
 
-    - name: Muat ulang Nginx dan Prometheus bila konfigurasinya berubah
+    - name: Muat ulang layanan monitoring bila konfigurasinya berubah
       ansible.builtin.command:
-        cmd: docker compose restart nginx prometheus
+        cmd: docker compose restart nginx prometheus grafana alertmanager
         chdir: "{{ app_dir }}"
-      when: konfigurasi is changed
+      when: konfigurasi is changed or konfigurasi_alertmanager is changed or konfigurasi_webhook is changed
       changed_when: true
+
+    - name: Stack log terpusat (ELK)
+      when: enable_logging | default(false)
+      block:
+        - name: Buat folder ELK
+          ansible.builtin.file:
+            path: "{{ app_dir }}/logging/{{ item }}"
+            state: directory
+            mode: "0755"
+          loop: ["", filebeat, logstash]
+
+        - name: Salin berkas ELK
+          ansible.builtin.copy:
+            src: "{{ repo_dir }}/logging/{{ item }}"
+            dest: "{{ app_dir }}/logging/{{ item }}"
+            mode: "0644"
+          loop: [docker-compose.yml, setup.sh, filebeat/filebeat.yml, logstash/logstash.conf]
+          register: konfigurasi_elk
+
+        - name: Tulis berkas .env ELK
+          ansible.builtin.template:
+            src: logging.env.j2
+            dest: "{{ app_dir }}/logging/.env"
+            mode: "0600"
+          no_log: true
+
+        - name: Jalankan stack ELK
+          ansible.builtin.command:
+            cmd: docker compose up -d --wait --wait-timeout 300
+            chdir: "{{ app_dir }}/logging"
+          register: elk_naik
+          changed_when: elk_naik.stderr is search('(Created|Recreated)')
+
+        - name: Muat ulang Logstash dan Filebeat bila konfigurasinya berubah
+          ansible.builtin.command:
+            cmd: docker compose restart logstash filebeat
+            chdir: "{{ app_dir }}/logging"
+          when: konfigurasi_elk is changed and elk_naik is not changed
+          changed_when: true
 
     - name: Catat versi sebelumnya untuk rollback
       ansible.builtin.copy:

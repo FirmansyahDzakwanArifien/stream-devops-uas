@@ -3,6 +3,7 @@ pipeline {
     options {
         timeout(time: 15, unit: 'MINUTES')
         disableConcurrentBuilds()
+        buildDiscarder(logRotator(artifactNumToKeepStr: '5'))
     }
     stages {
         stage('Checkout') {
@@ -43,6 +44,25 @@ pipeline {
                 failure { echo 'Unit Test gagal, cek log di atas.' }
             }
         }
+        stage('SonarQube') {
+            agent {
+                docker {
+                    image 'sonarsource/sonar-scanner-cli'
+                    args '--network sonarqube-lab_sonarnet'
+                    reuseNode true
+                }
+            }
+            environment { SONAR_USER_HOME = "${WORKSPACE}/.sonar" }
+            steps {
+                sh "sed -i 's|<source>shop</source>|<source>app/shop</source>|' coverage.xml"
+                withSonarQubeEnv('sonarqube') {
+                    sh 'sonar-scanner -Dsonar.token="$SONAR_AUTH_TOKEN" -Dsonar.qualitygate.wait=true'
+                }
+            }
+            post {
+                failure { echo 'SonarQube / Quality Gate gagal, cek log di atas.' }
+            }
+        }
 
         stage('Image Scan') {
             steps {
@@ -53,12 +73,22 @@ pipeline {
                 failure { echo 'Image Scan gagal, cek log di atas.' }
             }
         }
+        stage('Archive') {
+            steps {
+                sh 'docker save stream-app:latest | gzip > lapak-kampus-image.tar.gz'
+                archiveArtifacts artifacts: 'lapak-kampus-image.tar.gz, coverage.xml', fingerprint: true
+            }
+            post {
+                failure { echo 'Stage Archive gagal, cek log di atas.' }
+            }
+        }
 
         stage('Deploy Staging') {
             when { branch 'develop' }
             steps {
                 withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                                 file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                 string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                     dir('ansible') {
                         sh '''
                             rm -rf .venv ../app/.venv ../app/.pytest_cache
@@ -101,11 +131,12 @@ pipeline {
         }
 
         stage('Production Approval') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 input(
                     message: 'Setujui deployment ke production?',
-                    ok: 'Approve'
+                    ok: 'Approve',
+                    submitter: 'admin'
                 )
             }
             post {
@@ -114,14 +145,15 @@ pipeline {
         }
 
         stage('Deploy & Verify Production') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 script {
                     def prodFailed = false
                     try {
                         stage('Deploy Production') {
                             withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                             file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                                             file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                             string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                                 dir('ansible') {
                                     sh '''
                                         rm -rf .venv ../app/.venv ../app/.pytest_cache
@@ -157,7 +189,8 @@ pipeline {
                         prodFailed = true
                         echo "Production gagal (${err.message}), menjalankan automatic rollback..."
                         withCredentials([file(credentialsId: 'lapak-vault-pass', variable: 'VAULT_FILE'),
-                                         file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE')]) {
+                                         file(credentialsId: 'lapak-deploy-key', variable: 'KEY_FILE'),
+                                         string(credentialsId: 'discord-webhook-url', variable: 'DISCORD_WEBHOOK')]) {
                             dir('ansible') {
                                 sh '''
                                     PREV_REF="$(ssh -i "$KEY_FILE" -o StrictHostKeyChecking=accept-new cyphera@"$PRODUCTION_HOST" 'cat ~/lapak/production/versi-sebelumnya 2>/dev/null || true' | tr -d '[:space:]')"
@@ -185,7 +218,7 @@ pipeline {
         }
 
         stage('Cek Domain Publik') {
-            when { branch 'develop' }
+            when { branch 'main' }
             steps {
                 sh '''
                     curl -fsS --max-time 15 -I https://lapak-kampus.cyphera.my.id | head -n 1
