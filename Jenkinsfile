@@ -3,6 +3,7 @@ pipeline {
         options {
             timeout(time: 15, unit: 'MINUTES')
                 disableConcurrentBuilds()
+                buildDiscarder(logRotator(artifactNumToKeepStr: '5'))
  }
     stages {
         stage('Checkout') {
@@ -43,7 +44,6 @@ pipeline {
                 failure { echo 'Unit Test gagal, cek log di atas.' }
             }
         }
-
         stage('SonarQube') {
             agent {
                 docker {
@@ -71,6 +71,15 @@ pipeline {
             post {
                 success { archiveArtifacts artifacts: 'trivy.json' }
                 failure { echo 'Image Scan gagal, cek log di atas.' }
+            }
+        }
+        stage('Archive') {
+            steps {
+                sh 'docker save stream-app:latest | gzip > lapak-kampus-image.tar.gz'
+                archiveArtifacts artifacts: 'lapak-kampus-image.tar.gz, coverage.xml', fingerprint: true
+            }
+            post {
+                failure { echo 'Stage Archive gagal, cek log di atas.' }
             }
         }
         stage('Deploy Staging') {
