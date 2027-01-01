@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Keranjang · Lapak Kampus{% endblock %}
+{% block content %}
+<div class="judul"><h1>Keranjang</h1></div>
+<div id="kosong" class="kosong" hidden>
+  <p>Keranjang masih kosong.</p>
+  <a class="tombol" href="/">Lihat produk</a>
+</div>
+<div id="isi" class="dua" hidden>
+  <ul id="baris" class="baris"></ul>
+  <aside class="kotak">
+    <h2>Ringkasan</h2>
+    <p class="total"><span>Total</span><strong id="total"></strong></p>
+    <form id="pesan-form">
+      <label for="buyer">Nama pemesan</label>
+      <input id="buyer" name="buyer" required minlength="2" maxlength="60" autocomplete="name">
+      <fieldset class="bayar">
+        <legend>Cara bayar</legend>
+        <label><input type="radio" name="method" value="koperasi" checked> Di koperasi saat ambil</label>
+        <label><input type="radio" name="method" value="online"> Online (simulasi)</label>
+      </fieldset>
+      <button>Buat pesanan</button>
+    </form>
+    <p class="catatan">Pembayaran online hanya simulasi untuk proyek kuliah. Tidak ada uang yang ditarik.</p>
+  </aside>
+</div>
+<div id="berhasil" class="kotak struk" hidden>
+  <h2>Pesanan tercatat</h2>
+  <p>Simpan kode ini untuk mengambil barang.</p>
+  <p id="kode" class="kode"></p>
+  <p id="ringkas"></p>
+  <p><a id="lanjut" class="tombol" href="/pesanan">Lihat pesanan</a></p>
+  <a href="/">Kembali ke produk</a>
+</div>
+{% endblock %}

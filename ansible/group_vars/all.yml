@@ -1,0 +1,6 @@
+# Berlaku untuk semua environment
+app_image: lapak-kampus
+db_user: lapak
+# Isi dengan alamat registry bila image diambil dari registry, mis. ghcr.io/nama
+image_registry: ""
+stop_timeout: 30

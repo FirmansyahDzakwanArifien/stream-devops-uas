@@ -15,7 +15,15 @@ coverage/
 .vault_pass
 *kredensial*
 *.xlsx
+# Alertmanager Discord webhook
+alertmanager/discord_webhook_url
 # editor
 .vscode/
 .idea/
 .DS_Store
+.coverage
+coverage.xml
+
+# Ansible
+.vault_pass
+*.vault_pass

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17406f">
+  <title>{% block title %}Lapak Kampus{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="info"><div class="wrap">Pesan online, ambil di koperasi mahasiswa. Senin sampai Jumat.</div></div>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="34" height="34">
+        <span>Lapak Kampus</span>
+      </a>
+      <nav aria-label="Menu utama">
+        <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}>Produk</a>
+        <a href="/pesanan" {% if request.path == '/pesanan' %}aria-current="page"{% endif %}>Cek pesanan</a>
+        <a class="tas" href="/keranjang" {% if request.path == '/keranjang' %}aria-current="page"{% endif %}>Keranjang <span id="cart-count">0</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">{% block content %}{% endblock %}</main>
+  <footer>
+    <div class="wrap kaki">
+      <div><strong>Lapak Kampus</strong><p>Merchandise untuk mahasiswa, himpunan, dan angkatan.</p></div>
+      <div><strong>Pengambilan</strong><p>Koperasi mahasiswa<br>Senin sampai Jumat</p></div>
+      <div><strong>Pembayaran</strong><p>Di koperasi atau online (simulasi).<br>Tunjukkan kode saat mengambil.</p></div>
+    </div>
+  </footer>
+  <p id="pesan" class="toast" role="status"></p>
+  <script src="{{ url_for('static', filename='shop.js') }}"></script>
+</body>
+</html>

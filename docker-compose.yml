@@ -1,0 +1,216 @@
+name: lapak-${DEPLOY_ENV:-staging}
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-shop: &shop
+  <<: *common
+  image: ${APP_IMAGE:-lapak-kampus}:${APP_VERSION:-dev}
+  build: .
+  environment:
+    APP_VERSION: ${APP_VERSION:-dev}
+    DEPLOY_ENV: ${DEPLOY_ENV:-staging}
+    DB_HOST: db
+    DB_NAME: ${DB_NAME:-lapak}
+    DB_USER: ${DB_USER:-lapak}
+    DB_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+  depends_on:
+    db: { condition: service_healthy }
+  networks: [lapak]
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+
+services:
+  app:
+    <<: *shop
+    volumes: ["app_tmp:/tmp"]
+    labels:
+      com.monitorlab.app: "true"
+      co.elastic.logs/enabled: "true"
+
+  order:
+    <<: *shop
+    volumes: ["order_tmp:/tmp"]
+    command: ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "8", "shop.order:create_app()"]
+    labels:
+      com.monitorlab.app: "true"
+      co.elastic.logs/enabled: "true"
+
+  db:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-lapak}
+      POSTGRES_USER: ${DB_USER:-lapak}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+    volumes: ["db_data:/var/lib/postgresql/data"]
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nginx:
+    <<: *common
+    image: nginx:1.29-alpine
+    ports: ["${APP_PORT:-8088}:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
+      - nginx_cache:/var/cache/nginx
+    depends_on:
+      app: { condition: service_healthy }
+      order: { condition: service_healthy }
+    networks: [lapak]
+    labels:
+      com.monitorlab.app: "true"
+      co.elastic.logs/enabled: "true"
+      com.monitorlab.logtype: "nginx"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      app: { condition: service_healthy }
+      order: { condition: service_healthy }
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+
+  node-exporter:
+    <<: *common
+    image: prom/node-exporter:v1.9.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.textfile.directory=/textfile
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+      - node_textfile:/textfile
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  cadvisor:
+    <<: *common
+    image: ghcr.io/google/cadvisor:0.55.1
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+      - cadvisor_tmp:/tmp
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  nginx-exporter:
+    <<: *common
+    image: nginx/nginx-prometheus-exporter:1.4.2
+    command:
+      - --nginx.scrape-uri=http://nginx:8081/stub_status
+    volumes: ["nginx_exporter_tmp:/tmp"]
+    # image tanpa shell dan wget: pastikan binernya bisa dijalankan
+    healthcheck:
+      test: ["CMD", "/usr/bin/nginx-prometheus-exporter", "--version"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks: [lapak]
+
+  grafana:
+    <<: *common
+    image: grafana/grafana:12.3.1
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # cookie beda per environment: staging dan production satu host, hanya beda port
+      GF_AUTH_LOGIN_COOKIE_NAME: grafana_session_${DEPLOY_ENV:-staging}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?isi GRAFANA_ADMIN_PASSWORD di .env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  alertmanager:
+    <<: *common
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/discord_webhook_url:/etc/alertmanager/secrets/discord_webhook_url:ro
+      - alertmanager_data:/alertmanager
+    networks: [lapak]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+networks:
+  lapak:
+
+volumes:
+  db_data:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  app_tmp:
+  order_tmp:
+  nginx_cache:
+  node_textfile:
+  cadvisor_tmp:
+  nginx_exporter_tmp:

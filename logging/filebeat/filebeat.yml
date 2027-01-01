@@ -1,0 +1,30 @@
+# Log container Lapak Kampus dikirim ke Logstash
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - config:
+            - type: filestream
+              id: docker-${data.docker.container.id}
+              prospector.scanner.fingerprint.enabled: false
+              file_identity.native: ~
+              parsers:
+                - container: ~
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*-json.log
+
+processors:
+  - add_docker_metadata:
+      host: "unix:///var/run/docker.sock"
+  # hanya container Lapak Kampus (project lapak-*) yang berlabel co.elastic.logs/enabled=true
+  - drop_event:
+      when:
+        not:
+          and:
+            - equals:
+                container.labels.co_elastic_logs/enabled: "true"
+            - regexp:
+                container.labels.com_docker_compose_project: "^lapak-"
+
+output.logstash:
+  hosts: ["${LOGSTASH_HOSTS:logstash:5044}"]

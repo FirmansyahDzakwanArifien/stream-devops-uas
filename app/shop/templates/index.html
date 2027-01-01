@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="judul">
+  <h1>Merchandise kampus</h1>
+  <p>{{ products | length }} barang{% if current %} di kategori {{ current }}{% endif %}</p>
+</div>
+<nav class="filter" aria-label="Kategori">
+  <a href="/" {% if not current %}class="aktif"{% endif %}>Semua</a>
+  {% for c in categories %}<a href="/?kategori={{ c }}" {% if current == c %}class="aktif"{% endif %}>{{ c }}</a>{% endfor %}
+</nav>
+{% if not products %}<p class="kosong">Belum ada barang di kategori ini.</p>{% endif %}
+<ul class="produk">
+  {% for p in products %}
+  <li>
+    <div class="foto">
+      <img src="{{ url_for('static', filename='img/' + p.image) }}" alt="{{ p.name }}" width="640" height="480" loading="lazy">
+      {% if not p.stock %}<span class="label habis">Habis</span>{% elif p.stock <= 15 %}<span class="label">Sisa {{ p.stock }}</span>{% endif %}
+    </div>
+    <div class="isi">
+      <p class="kategori">{{ p.category }}</p>
+      <h2>{{ p.name }}</h2>
+      <p class="deskripsi">{{ p.description }}</p>
+      <p class="harga">{{ p.price | rupiah }}</p>
+      <form class="tambah" data-id="{{ p.id }}">
+        {% if p.sizes %}
+        <fieldset class="ukuran">
+          <legend>Ukuran</legend>
+          {% for s in p.sizes %}<label><input type="radio" name="size" value="{{ s }}" {% if loop.first %}checked{% endif %}><span>{{ s }}</span></label>{% endfor %}
+        </fieldset>
+        {% endif %}
+        <button {% if not p.stock %}disabled{% endif %}>{% if p.stock %}Tambah ke keranjang{% else %}Stok habis{% endif %}</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}
