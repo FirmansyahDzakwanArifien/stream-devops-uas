@@ -33,6 +33,8 @@ Buat data view `nginx-logs-*` dan `app-logs-*` dengan time field `@timestamp`.
 Rule tipe Elasticsearch query pada `app-logs-*`: `level.keyword : "ERROR"`, jumlah di atas 10
 dalam 5 menit, dicek tiap 1 menit.
 
-## Export
-Stack Management -> Saved Objects -> pilih visualisasi -> Export (Include related objects).
-Simpan file `.ndjson` di folder `kibana/`.
+## Export dan import
+Dashboard "Lapak Kampus - Log" beserta lima visualisasi dan dua data view tersimpan di
+`kibana/lapak-log-dashboard.ndjson`. Untuk memasang di Kibana baru: Stack Management -> Saved Objects
+-> Import, pilih file itu. Alert rule dan connector tidak ikut; buat sesuai bagian Alert di atas.
+Setelah mengubah dashboard, export ulang (Include related objects) dan timpa file yang sama.
