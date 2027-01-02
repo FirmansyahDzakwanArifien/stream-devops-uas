@@ -16,6 +16,7 @@ shop = ["templates/*.html", "static/*.css", "static/*.js", "static/img/*.svg", "
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = ["csrf: proteksi CSRF aktif"]
 
 [tool.coverage.run]
 source = ["shop"]

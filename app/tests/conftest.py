@@ -1,6 +1,14 @@
 import pytest
+from flask_wtf.csrf import CSRFProtect
 
 from shop import catalog, order
+
+
+@pytest.fixture(autouse=True)
+def tanpa_token(request, monkeypatch):
+    """Test logika toko tidak mengirim token; test bertanda "csrf" memakai proteksi asli."""
+    if "csrf" not in request.keywords:
+        monkeypatch.setattr(CSRFProtect, "protect", lambda self: None)
 
 
 @pytest.fixture
