@@ -1,9 +1,12 @@
-"""Bagian yang dipakai kedua service: database, /health, /metrics, dan log."""
+"""Bagian yang dipakai kedua service: database, /health, /metrics, CSRF, dan log."""
+import hashlib
+import hmac
 import logging
 import os
 import time
 
 from flask import Flask, Response, g, jsonify, request
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,6 +20,13 @@ def database_url():
         os.environ.get("DB_HOST", "db"), os.environ.get("DB_NAME", "lapak"))
 
 
+def secret_key():
+    """Kunci penanda token CSRF. Harus sama di app dan order, jadi diturunkan dari alamat database
+    (memuat password, berbeda tiap environment) bila SECRET_KEY tidak diisi."""
+    return os.environ.get("SECRET_KEY") or hmac.new(
+        database_url().encode(), b"lapak-csrf", hashlib.sha256).hexdigest()
+
+
 def create_base(service, url=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
     app = Flask(__name__)
@@ -24,8 +34,13 @@ def create_base(service, url=None):
     app.engine = create_engine(url or database_url(), pool_pre_ping=True)
     version = os.environ.get("APP_VERSION", "dev")
     deploy_env = os.environ.get("DEPLOY_ENV", "production")
-    app.config.update(DEPLOY_ENV=deploy_env, MAX_CONTENT_LENGTH=16 * 1024)
-
+    app.config.update(
+        DEPLOY_ENV=deploy_env, MAX_CONTENT_LENGTH=16 * 1024, SECRET_KEY=secret_key(),
+        # staging dan production satu host, hanya beda port: nama cookie tidak boleh sama
+        SESSION_COOKIE_NAME=f"lapak_{deploy_env}", SESSION_COOKIE_SAMESITE="Lax",
+        WTF_CSRF_TIME_LIMIT=None,
+        # dicek di before_request: /internal/ dipanggil antar service tanpa cookie dan ditutup Nginx
+        WTF_CSRF_CHECK_DEFAULT=False)
     registry = CollectorRegistry()
     requests_total = Counter("http_requests_total", "Jumlah request HTTP",
                              ["service", "method", "path", "status"], registry=registry)
@@ -45,6 +60,18 @@ def create_base(service, url=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
         return response
+
+    csrf = CSRFProtect(app)
+
+    @app.before_request
+    def check_csrf():
+        if request.method == "POST" and not request.path.startswith("/internal/"):
+            csrf.protect()
+
+    @app.errorhandler(CSRFError)
+    def csrf_failed(error):
+        app.log.warning("token CSRF ditolak di %s: %s", request.path, error.description)
+        return jsonify(error="Sesi halaman tidak valid. Muat ulang lalu coba lagi."), 400
 
     @app.get("/health")
     def health():

@@ -64,6 +64,8 @@ flowchart LR
   P -->|gagal| R[Rollback]
 ```
 
+Diagram yang sama juga ada di [docs/arsitektur.md](docs/arsitektur.md).
+
 ## Menjalankan lokal
 
 Butuh Docker dan Docker Compose.

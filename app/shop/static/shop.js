@@ -1,4 +1,5 @@
 const KEY = 'lapak-keranjang';
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
 const rupiah = n => 'Rp' + n.toLocaleString('id-ID');
 const $ = id => document.getElementById(id);
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
@@ -95,7 +96,7 @@ if ($('pesan-form')) {
     button.disabled = true;
     try {
       const res = await fetch('/api/orders', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({ buyer: event.target.elements.buyer.value, items: load(), method: event.target.elements.method.value }),
       });
       const body = await res.json();
@@ -119,7 +120,7 @@ const STATUS = { menunggu: 'Menunggu pembayaran', lunas: 'Lunas, siap diambil', 
 
 async function send(code, action) {
   try {
-    const res = await fetch(`/api/orders/${code}/${action}`, { method: 'POST' });
+    const res = await fetch(`/api/orders/${code}/${action}`, { method: 'POST', headers: { 'X-CSRFToken': csrf } });
     const body = await res.json();
     if (!res.ok) return say(body.error);
     showOrder(body);
