@@ -41,18 +41,6 @@ def create_base(service, url=None):
         WTF_CSRF_TIME_LIMIT=None,
         # dicek di before_request: /internal/ dipanggil antar service tanpa cookie dan ditutup Nginx
         WTF_CSRF_CHECK_DEFAULT=False)
-    csrf = CSRFProtect(app)
-
-    @app.before_request
-    def check_csrf():
-        if request.method == "POST" and not request.path.startswith("/internal/"):
-            csrf.protect()
-
-    @app.errorhandler(CSRFError)
-    def csrf_failed(error):
-        app.log.warning("token CSRF ditolak di %s: %s", request.path, error.description)
-        return jsonify(error="Sesi halaman tidak valid. Muat ulang lalu coba lagi."), 400
-
     registry = CollectorRegistry()
     requests_total = Counter("http_requests_total", "Jumlah request HTTP",
                              ["service", "method", "path", "status"], registry=registry)
@@ -72,6 +60,18 @@ def create_base(service, url=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
         return response
+
+    csrf = CSRFProtect(app)
+
+    @app.before_request
+    def check_csrf():
+        if request.method == "POST" and not request.path.startswith("/internal/"):
+            csrf.protect()
+
+    @app.errorhandler(CSRFError)
+    def csrf_failed(error):
+        app.log.warning("token CSRF ditolak di %s: %s", request.path, error.description)
+        return jsonify(error="Sesi halaman tidak valid. Muat ulang lalu coba lagi."), 400
 
     @app.get("/health")
     def health():
